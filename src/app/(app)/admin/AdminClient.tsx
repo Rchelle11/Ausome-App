@@ -1,0 +1,225 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, ClipboardCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import { Badge, ConfirmButton, EmptyState, Modal, useToast } from "@/components/ui";
+import { deleteContent, deleteGlobalActivity, saveContent, saveGlobalActivity, setUser, submitReview, type ActivityInput, type ContentInput } from "@/lib/actions/admin";
+import { formatDate, formatDateTime, humanize } from "@/lib/utils";
+
+type Review = { id: string; content_id: string | null; activity_id: string | null; reviewer_name: string; reviewer_credentials: string | null; decision: string; comments: string | null; content_version: number | null; created_at: string };
+export type ContentRow = ContentInput & { id: string; review_status: string; reviewer_name: string | null; reviewer_credentials: string | null; last_reviewed: string | null; version: number; updated_at: string };
+export type ActivityRow = ActivityInput & { id: string; review_status: string; reviewed_by_name: string | null; reviewer_credentials: string | null; reviewed_at: string | null };
+
+const reviewTone = (s: string) => (s === "approved" ? "sage" : s === "changes_requested" ? "red" : s === "in_review" ? "sky" : "gray") as "sage" | "red" | "sky" | "gray";
+
+export function UserRow({ user, self }: { user: { id: string; email: string; app_role: string; subscription_tier: string; disabled: boolean; ai_messages_used: number; created_at: string }; self: boolean }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [role, setRole] = useState(user.app_role);
+  const [tier, setTier] = useState(user.subscription_tier);
+  const [disabled, setDisabled] = useState(user.disabled);
+  const [busy, setBusy] = useState(false);
+  const dirty = role !== user.app_role || tier !== user.subscription_tier || disabled !== user.disabled;
+  return (
+    <tr className="border-b border-[#f6f3fa]">
+      <td className="p-3">{user.email}{self && <Badge tone="sky" className="ml-1">You</Badge>}</td>
+      <td className="p-3"><select className="input min-h-9" value={role} onChange={(e) => setRole(e.target.value)} disabled={self} aria-label="Role">{["parent", "therapist", "reviewer", "admin"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
+      <td className="p-3"><select className="input min-h-9" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Plan">{["free", "premium", "family"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
+      <td className="p-3"><input type="checkbox" className="h-5 w-5 accent-lavender" checked={disabled} disabled={self} onChange={(e) => setDisabled(e.target.checked)} aria-label="Disabled" /></td>
+      <td className="p-3">{user.ai_messages_used}</td>
+      <td className="p-3 whitespace-nowrap">{formatDate(user.created_at)}</td>
+      <td className="p-3"><button className="btn-soft min-h-9" disabled={!dirty || busy} onClick={async () => {
+        setBusy(true);
+        const r = await setUser({ id: user.id, role: role as "parent", tier: tier as "free", disabled });
+        setBusy(false);
+        if (r.ok) { toast("User updated"); router.refresh(); } else toast(r.error, "error");
+      }}>Save</button></td>
+    </tr>
+  );
+}
+
+function ReviewForm({ target, id, onDone }: { target: "content" | "activity"; id: string; onDone: () => void }) {
+  const toast = useToast();
+  const [v, setV] = useState({ reviewer_name: "", reviewer_credentials: "", decision: "approved" as "approved" | "changes_requested" | "comment", comments: "", attest: false });
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="space-y-3" onSubmit={async (e) => {
+      e.preventDefault(); setBusy(true);
+      const r = await submitReview({ target, id, ...v, attest: v.attest as true });
+      setBusy(false);
+      if (r.ok) { toast("Review recorded"); onDone(); } else toast(r.error, "error");
+    }}>
+      <p className="text-sm text-muted">Record a review by a qualified professional. Their name and credentials will be shown to parents on approved content. Never enter a name without that person&apos;s actual review and consent.</p>
+      <label className="block"><span className="label">Reviewer full name</span><input className="input" required value={v.reviewer_name} onChange={(e) => setV({ ...v, reviewer_name: e.target.value })} /></label>
+      <label className="block"><span className="label">Professional credentials</span><input className="input" required placeholder="e.g. Licensed Speech-Language Pathologist, PRC #…" value={v.reviewer_credentials} onChange={(e) => setV({ ...v, reviewer_credentials: e.target.value })} /></label>
+      <label className="block"><span className="label">Decision</span><select className="input" value={v.decision} onChange={(e) => setV({ ...v, decision: e.target.value as typeof v.decision })}><option value="approved">Approve</option><option value="changes_requested">Request changes</option><option value="comment">Comment only</option></select></label>
+      <label className="block"><span className="label">Comments</span><textarea className="input min-h-24" value={v.comments} onChange={(e) => setV({ ...v, comments: e.target.value })} /></label>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-lavender" checked={v.attest} onChange={(e) => setV({ ...v, attest: e.target.checked })} />I confirm this professional personally reviewed this version and agreed to be named.</label>
+      <button className="btn-primary" disabled={busy || !v.attest}>{busy ? "Saving…" : "Save review"}</button>
+    </form>
+  );
+}
+
+function History({ reviews }: { reviews: Review[] }) {
+  if (!reviews.length) return <p className="text-xs text-muted">No reviews yet.</p>;
+  return (
+    <ul className="space-y-1 text-xs">{reviews.map((r) => (
+      <li key={r.id} className="rounded-lg bg-[#f7f5fb] p-2"><Badge tone={reviewTone(r.decision)}>{humanize(r.decision)}</Badge> <strong>{r.reviewer_name}</strong>{r.reviewer_credentials ? `, ${r.reviewer_credentials}` : ""} · {formatDateTime(r.created_at)}{r.content_version ? ` · v${r.content_version}` : ""}{r.comments && <p className="mt-1 whitespace-pre-wrap">{r.comments}</p>}</li>
+    ))}</ul>
+  );
+}
+
+const SECTIONS: [string, string][] = [["observe", "What parents may observe"], ["factors", "Possible contributing factors"], ["early_signs", "Early signs"], ["safety", "Immediate safety considerations"], ["try", "What parents can try"], ["avoid", "What to avoid"], ["communication", "Communication support"], ["recovery", "Recovery support"], ["seek_help", "When to seek professional help"]];
+
+function ContentForm({ item, onDone }: { item?: ContentRow; onDone: () => void }) {
+  const toast = useToast();
+  const [v, setV] = useState<ContentInput>(item ? { slug: item.slug, content_type: item.content_type, category: item.category, title: item.title, summary: item.summary ?? "", body: item.body ?? "", sections: item.sections ?? {}, sources: item.sources ?? [], author: item.author ?? "", status: item.status, language: item.language }
+    : { slug: "", content_type: "article", category: "", title: "", summary: "", body: "", sections: {}, sources: [], author: "", status: "draft", language: "en" });
+  const [sourcesText, setSourcesText] = useState((v.sources ?? []).map((s) => `${s.title} | ${s.url} | ${s.publisher}`).join("\n"));
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof ContentInput, val: unknown) => setV((p) => ({ ...p, [k]: val }));
+  return (
+    <form className="space-y-3" onSubmit={async (e) => {
+      e.preventDefault();
+      const sources = sourcesText.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [title, url, publisher] = l.split("|").map((x) => x?.trim() ?? ""); return { title, url, publisher }; });
+      setBusy(true);
+      const r = await saveContent({ ...v, sources }, item?.id);
+      setBusy(false);
+      if (r.ok) { toast("Saved"); onDone(); } else toast(r.error, "error");
+    }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label><span className="label">Title</span><input className="input" required value={v.title} onChange={(e) => set("title", e.target.value)} /></label>
+        <label><span className="label">Slug</span><input className="input" required value={v.slug} onChange={(e) => set("slug", e.target.value.toLowerCase())} placeholder="e.g. toilet-training-tips" /></label>
+        <label><span className="label">Type</span><select className="input" value={v.content_type} onChange={(e) => set("content_type", e.target.value)}><option value="article">Article</option><option value="calm_guide">CalmSteps guide</option></select></label>
+        <label><span className="label">Category</span><input className="input" required value={v.category} onChange={(e) => set("category", e.target.value)} placeholder="e.g. sleep, speech, meltdowns" /></label>
+        <label><span className="label">Status</span><select className="input" value={v.status} onChange={(e) => set("status", e.target.value)}><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+        <label><span className="label">Language</span><select className="input" value={v.language} onChange={(e) => set("language", e.target.value)}><option value="en">English</option><option value="fil">Filipino</option></select></label>
+        <label className="sm:col-span-2"><span className="label">Author</span><input className="input" value={v.author ?? ""} onChange={(e) => set("author", e.target.value)} /></label>
+        <label className="sm:col-span-2"><span className="label">Summary</span><input className="input" value={v.summary ?? ""} onChange={(e) => set("summary", e.target.value)} /></label>
+      </div>
+      {v.content_type === "article" ? (
+        <label className="block"><span className="label">Body (blank line between paragraphs)</span><textarea className="input min-h-56" value={v.body ?? ""} onChange={(e) => set("body", e.target.value)} /></label>
+      ) : SECTIONS.map(([k, label]) => (
+        <label key={k} className="block"><span className="label">{label}</span><textarea className="input min-h-20" value={(v.sections as Record<string, string> | null)?.[k] ?? ""} onChange={(e) => set("sections", { ...(v.sections ?? {}), [k]: e.target.value })} /></label>
+      ))}
+      <label className="block"><span className="label">Sources — one per line: Title | https://url | Publisher</span><textarea className="input min-h-24 font-mono text-xs" value={sourcesText} onChange={(e) => setSourcesText(e.target.value)} /></label>
+      {item?.review_status === "approved" && <p className="text-xs text-amber-700">Changing the text of approved content creates a new version and returns it to “unreviewed”.</p>}
+      <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+    </form>
+  );
+}
+
+export function ContentManager({ items, reviews, isAdmin }: { items: ContentRow[]; reviews: Review[]; isAdmin: boolean }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [editing, setEditing] = useState<ContentRow | "new" | null>(null);
+  const [reviewing, setReviewing] = useState<ContentRow | null>(null);
+  const [filter, setFilter] = useState("");
+  const shown = items.filter((i) => !filter || i.review_status === filter);
+  const done = () => { setEditing(null); setReviewing(null); router.refresh(); };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <select className="input w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by review status"><option value="">All review states</option>{["unreviewed", "in_review", "changes_requested", "approved"].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</select>
+        {isAdmin && <button className="btn-primary ml-auto" onClick={() => setEditing("new")}><Plus className="h-4 w-4" />New content</button>}
+      </div>
+      {!shown.length ? <EmptyState title="No content" /> : (
+        <ul className="space-y-2">{shown.map((c) => (
+          <li key={c.id} className="card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap gap-1"><Badge tone={c.content_type === "calm_guide" ? "pink" : "sky"}>{c.content_type === "calm_guide" ? "CalmSteps guide" : "Article"}</Badge><Badge tone="cream">{humanize(c.status)}</Badge><Badge tone={reviewTone(c.review_status)}>{humanize(c.review_status)}</Badge><Badge tone="gray">v{c.version}</Badge></div>
+                <div className="mt-1 font-semibold">{c.title}</div>
+                <div className="text-xs text-muted">/{c.slug} · {humanize(c.category)} · updated {formatDateTime(c.updated_at)}{c.reviewer_name && c.review_status === "approved" ? ` · reviewed by ${c.reviewer_name}` : ""}</div>
+              </div>
+              <div className="flex gap-1">
+                <button className="btn-soft min-h-9" onClick={() => setReviewing(c)}><ClipboardCheck className="h-4 w-4" />Review</button>
+                <button className="btn-ghost min-h-9" onClick={() => setEditing(c)}><Pencil className="h-4 w-4" />Edit</button>
+                {isAdmin && <ConfirmButton className="btn-danger min-h-9" onConfirm={async () => { const r = await deleteContent(c.id); if (r.ok) { toast("Deleted"); router.refresh(); } else toast(r.error, "error"); }}><Trash2 className="h-4 w-4" /></ConfirmButton>}
+              </div>
+            </div>
+            <details className="mt-2"><summary className="cursor-pointer text-xs text-muted">Review history</summary><div className="mt-2"><History reviews={reviews.filter((r) => r.content_id === c.id)} /></div></details>
+          </li>
+        ))}</ul>
+      )}
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing === "new" ? "New content" : "Edit content"} wide>{editing && <ContentForm item={editing === "new" ? undefined : editing} onDone={done} />}</Modal>
+      <Modal open={!!reviewing} onClose={() => setReviewing(null)} title={`Review: ${reviewing?.title ?? ""}`}>{reviewing && <ReviewForm target="content" id={reviewing.id} onDone={done} />}</Modal>
+    </div>
+  );
+}
+
+const EMPTY_ACTIVITY: ActivityInput = { library: "learning", category: "", title: "", description: "", objective: "", materials: "", instructions: "", duration_min: 10, age_reference: "", difficulty: "easy", adaptations: "", safety_notes: "", needs_professional_guidance: false, is_premium: false, published: false };
+
+function ActivityForm({ item, onDone }: { item?: ActivityRow; onDone: () => void }) {
+  const toast = useToast();
+  const [v, setV] = useState<ActivityInput>(item ? { ...EMPTY_ACTIVITY, ...Object.fromEntries(Object.keys(EMPTY_ACTIVITY).map((k) => [k, (item as Record<string, unknown>)[k] ?? (EMPTY_ACTIVITY as Record<string, unknown>)[k]])) } as ActivityInput : EMPTY_ACTIVITY);
+  const [busy, setBusy] = useState(false);
+  const text = (k: keyof ActivityInput, label: string, area = false) => (
+    <label className={area ? "sm:col-span-2" : ""}><span className="label">{label}</span>
+      {area ? <textarea className="input min-h-20" value={String(v[k] ?? "")} onChange={(e) => setV({ ...v, [k]: e.target.value })} /> : <input className="input" value={String(v[k] ?? "")} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
+    </label>
+  );
+  const check = (k: "needs_professional_guidance" | "is_premium" | "published", label: string) => (
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-lavender" checked={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />{label}</label>
+  );
+  return (
+    <form className="space-y-3" onSubmit={async (e) => {
+      e.preventDefault(); setBusy(true);
+      const r = await saveGlobalActivity(v, item?.id);
+      setBusy(false);
+      if (r.ok) { toast("Saved"); onDone(); } else toast(r.error, "error");
+    }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label><span className="label">Library</span><select className="input" value={v.library} onChange={(e) => setV({ ...v, library: e.target.value as "learning" })}><option value="learning">Learning</option><option value="sensory">Sensory</option></select></label>
+        {text("category", "Category")}
+        {text("title", "Title")}
+        <label><span className="label">Difficulty</span><select className="input" value={v.difficulty ?? "easy"} onChange={(e) => setV({ ...v, difficulty: e.target.value as "easy" })}><option value="easy">Easy</option><option value="medium">Medium</option><option value="challenging">Challenging</option></select></label>
+        <label><span className="label">Duration (min)</span><input type="number" min={1} max={240} className="input" value={v.duration_min ?? ""} onChange={(e) => setV({ ...v, duration_min: e.target.value ? Number(e.target.value) : null })} /></label>
+        {text("age_reference", "Age reference")}
+        {text("description", "Description", true)}
+        {text("objective", "Objective", true)}
+        {text("materials", "Materials", true)}
+        {text("instructions", "Instructions", true)}
+        {text("adaptations", "Adaptations", true)}
+        {text("safety_notes", "Safety notes", true)}
+      </div>
+      <div className="flex flex-wrap gap-4">{check("needs_professional_guidance", "Needs professional guidance")}{check("is_premium", "Premium")}{check("published", "Published")}</div>
+      <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+    </form>
+  );
+}
+
+export function ActivityManager({ items, reviews, isAdmin }: { items: ActivityRow[]; reviews: Review[]; isAdmin: boolean }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [editing, setEditing] = useState<ActivityRow | "new" | null>(null);
+  const [reviewing, setReviewing] = useState<ActivityRow | null>(null);
+  const done = () => { setEditing(null); setReviewing(null); router.refresh(); };
+  return (
+    <div className="space-y-3">
+      {isAdmin && <div className="flex justify-end"><button className="btn-primary" onClick={() => setEditing("new")}><Plus className="h-4 w-4" />New activity</button></div>}
+      {!items.length ? <EmptyState title="No global activities" /> : (
+        <ul className="space-y-2">{items.map((a) => (
+          <li key={a.id} className="card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="flex flex-wrap gap-1"><Badge tone="sky">{humanize(a.library)}</Badge><Badge tone="cream">{a.published ? "Published" : "Hidden"}</Badge><Badge tone={reviewTone(a.review_status)}>{humanize(a.review_status)}</Badge>{a.is_premium && <Badge tone="amber">Premium</Badge>}{a.needs_professional_guidance && <Badge tone="pink">Professional guidance</Badge>}</div>
+                <div className="mt-1 font-semibold">{a.title}</div>
+                <div className="text-xs text-muted">{humanize(a.category)}{a.review_status === "approved" && a.reviewed_by_name ? <> · <CheckCircle2 className="inline h-3 w-3" /> {a.reviewed_by_name}</> : ""}</div>
+              </div>
+              <div className="flex gap-1">
+                <button className="btn-soft min-h-9" onClick={() => setReviewing(a)}><ClipboardCheck className="h-4 w-4" />Review</button>
+                <button className="btn-ghost min-h-9" onClick={() => setEditing(a)}><Pencil className="h-4 w-4" />Edit</button>
+                {isAdmin && <ConfirmButton className="btn-danger min-h-9" onConfirm={async () => { const r = await deleteGlobalActivity(a.id); if (r.ok) { toast("Deleted"); router.refresh(); } else toast(r.error, "error"); }}><Trash2 className="h-4 w-4" /></ConfirmButton>}
+              </div>
+            </div>
+            <details className="mt-2"><summary className="cursor-pointer text-xs text-muted">Review history</summary><div className="mt-2"><History reviews={reviews.filter((r) => r.activity_id === a.id)} /></div></details>
+          </li>
+        ))}</ul>
+      )}
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing === "new" ? "New activity" : "Edit activity"} wide>{editing && <ActivityForm item={editing === "new" ? undefined : editing} onDone={done} />}</Modal>
+      <Modal open={!!reviewing} onClose={() => setReviewing(null)} title={`Review: ${reviewing?.title ?? ""}`}>{reviewing && <ReviewForm target="activity" id={reviewing.id} onDone={done} />}</Modal>
+    </div>
+  );
+}

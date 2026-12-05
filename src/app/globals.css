@@ -18,19 +18,18 @@
 html { -webkit-text-size-adjust: 100%; }
 body { background: var(--color-cream); color: var(--color-ink); }
 
-@layer components {
-  .card { @apply rounded-[var(--radius-card)] bg-white p-5 shadow-[var(--shadow-soft)]; }
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply btn bg-lavender text-white hover:bg-lavender-dark; }
-  .btn-soft { @apply btn bg-lavender-soft text-lavender-dark hover:bg-[#e3daf2]; }
-  .btn-ghost { @apply btn text-ink hover:bg-lavender-soft; }
-  .btn-danger { @apply btn bg-red-50 text-red-700 hover:bg-red-100; }
-  .input { @apply w-full min-h-11 rounded-xl border border-[#e4dff0] bg-white px-3.5 py-2 text-sm text-ink placeholder:text-muted focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/30; }
-  .label { @apply mb-1.5 block text-sm font-medium text-ink; }
-  .pill { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
-  .h1 { @apply text-2xl font-bold tracking-tight text-ink md:text-3xl; }
-  .h2 { @apply text-lg font-semibold text-ink; }
-}
+@utility card { @apply rounded-[var(--radius-card)] bg-white p-5 shadow-[var(--shadow-soft)]; }
+@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-lavender text-white hover:bg-lavender-dark; }
+@utility btn-soft { @apply btn bg-lavender-soft text-lavender-dark hover:bg-[#e3daf2]; }
+@utility btn-ghost { @apply btn text-ink hover:bg-lavender-soft; }
+@utility btn-danger { @apply btn bg-red-50 text-red-700 hover:bg-red-100; }
+@utility input { @apply w-full min-h-11 rounded-xl border border-[#e4dff0] bg-white px-3.5 py-2 text-sm text-ink placeholder:text-muted focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/30; }
+@utility label { @apply mb-1.5 block text-sm font-medium text-ink; }
+@utility chip { @apply rounded-full border border-[#e4dff0] bg-white px-3 py-1.5 text-left text-xs text-ink transition hover:border-lavender hover:bg-lavender-soft disabled:opacity-50; }
+@utility pill { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
+@utility h1 { @apply text-2xl font-bold tracking-tight text-ink md:text-3xl; }
+@utility h2 { @apply text-lg font-semibold text-ink; }
 
 @media print {
   .no-print { display: none !important; }
