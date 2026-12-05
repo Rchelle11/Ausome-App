@@ -34,3 +34,8 @@ body { background: var(--color-cream); color: var(--color-ink); }
 @media print {
   .no-print { display: none !important; }
 }
+
+/* Gentle animations for the Play section (disabled by motion-safe when reduced motion is requested). */
+@keyframes ls-drift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes ls-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes ls-bounce { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-16px); } 70% { transform: translateY(-4px); } }

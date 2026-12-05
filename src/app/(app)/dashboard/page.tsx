@@ -7,6 +7,7 @@ import { ageFromBirthday, formatDate, formatDateTime } from "@/lib/utils";
 import { StatCard } from "@/components/ui/server";
 import { Alert, Badge, EmptyState } from "@/components/ui";
 import { MarkReadButton } from "./MarkReadButton";
+import { AffirmationCard } from "@/components/AffirmationCard";
 
 export const metadata = { title: "Dashboard" };
 
@@ -19,6 +20,8 @@ const QUICK = [
   { href: "/communication?add=communication", label: "Record communication", emoji: "🗣️", tone: "bg-lavender-soft" },
   { href: "/tracker?add=photo", label: "Upload photo", emoji: "📷", tone: "bg-pink" },
   { href: "/reports", label: "View reports", emoji: "📊", tone: "bg-sky" },
+  { href: "/play", label: "Play together", emoji: "🧸", tone: "bg-sage" },
+  { href: "/calmsteps/guides/crying", label: "Crying? Calm guide", emoji: "💧", tone: "bg-lavender-soft" },
 ];
 
 export default async function DashboardPage() {
@@ -33,6 +36,7 @@ export default async function DashboardPage() {
     return (
       <div>
         <h1 className="h1">{greeting}, {name} 👋</h1>
+        <div className="mt-6"><AffirmationCard lang={profile.language} startIndex={Math.floor(Date.now() / 86400000)} /></div>
         <div className="mt-6"><EmptyState icon="👶" title={d.noChild} hint="Everything in LittleSteps is organised around your child's individual profile." action={<Link href="/children/new" className="btn-primary"><Plus className="h-4 w-4" />{d.addChild}</Link>} /></div>
       </div>
     );
@@ -94,9 +98,11 @@ export default async function DashboardPage() {
         </Alert>
       )}
 
+      <AffirmationCard lang={profile.language} startIndex={Math.floor(Date.now() / 86400000)} />
+
       <section aria-label={d.quickActions}>
         <h2 className="h2 mb-3">{d.quickActions}</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {QUICK.map((q) => (
             <Link key={q.label} href={q.href} className={`flex min-h-20 flex-col justify-between rounded-2xl p-3.5 text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-md ${q.tone}`}>
               <span className="text-2xl" aria-hidden>{q.emoji}</span>{q.label}

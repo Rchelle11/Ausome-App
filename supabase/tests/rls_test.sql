@@ -139,7 +139,7 @@ insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0
 select pg_temp.assert((select count(*) from public.child_profiles where not is_demo) = 2, 'premium allows additional children');
 -- seed content visible
 select pg_temp.assert((select count(*) from public.activity_library) >= 20, 'activity library visible');
-select pg_temp.assert((select count(*) from public.educational_content where content_type = 'calm_guide') = 11, 'eleven CalmSteps guides');
+select pg_temp.assert((select count(*) from public.educational_content where content_type = 'calm_guide') = 12, 'twelve CalmSteps guides');
 select pg_temp.assert((select count(*) from public.aac_tiles) >= 30, 'default AAC board');
 -- parent cannot self-approve an activity
 insert into public.activity_library (id, owner_id, library, category, title) values ('55555555-5555-5555-5555-555555555555', '00000000-0000-0000-0000-00000000000a', 'learning', 'custom', 'My activity');
