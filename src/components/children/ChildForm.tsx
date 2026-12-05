@@ -42,7 +42,6 @@ export function ChildForm({ child }: { child?: Partial<ChildInput> & { id: strin
         if (!res.ok) return setError(res.error);
         toast(`Welcome, ${v.name}!`);
         router.push(`/children/${res.data!.id}`);
-        router.refresh();
       }
     })}>
       <div className="grid gap-4 sm:grid-cols-2">

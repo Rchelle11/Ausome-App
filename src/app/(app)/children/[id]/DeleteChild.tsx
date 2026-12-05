@@ -11,7 +11,7 @@ export function DeleteChild({ id, name }: { id: string; name: string }) {
     <ConfirmButton message={`Permanently delete ${name}'s profile and ALL records, photos and files? This cannot be undone.`} onConfirm={async () => {
       const r = await deleteChild(id);
       if (!r.ok) return toast(r.error, "error");
-      toast("Profile deleted"); router.push("/children"); router.refresh();
+      toast("Profile deleted"); router.push("/children");
     }}><Trash2 className="h-4 w-4" />Delete profile</ConfirmButton>
   );
 }

@@ -71,14 +71,12 @@ export function AppShell({ children, lang, items, activeId, isAdmin, displayName
 }) {
   const d = getDict(lang);
   const path = usePathname();
-  const router = useRouter();
   const [more, setMore] = useState(false);
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
 
   const signOut = async () => {
     await createClient().auth.signOut();
-    router.push("/login");
-    router.refresh();
+    window.location.assign("/login");
   };
 
   return (

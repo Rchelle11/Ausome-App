@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,7 +21,6 @@ function safeNext(n: string | null) {
 }
 
 export function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(z.object({ email, password: z.string().min(1, "Enter your password") })) });
@@ -30,8 +29,8 @@ export function LoginForm() {
       setError(null);
       const { error } = await createClient().auth.signInWithPassword(v);
       if (error) return setError(error.message === "Invalid login credentials" ? "Email or password is incorrect." : error.message);
-      router.push(safeNext(params.get("next")));
-      router.refresh();
+      // Full page load so the new session cookie is picked up everywhere.
+      window.location.assign(safeNext(params.get("next")));
     })}>
       <h1 className="h2">Welcome back</h1>
       {params.get("error") && <Alert tone="danger">{params.get("error")}</Alert>}
@@ -58,7 +57,6 @@ export function SignupForm() {
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const router = useRouter();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(signupSchema), defaultValues: { language: "en" as const, display_name: "", email: "", password: "", consent: false as unknown as true } });
   if (sent) return <Alert tone="success" title="Check your email">We sent you a confirmation link. Open it to activate your account.</Alert>;
   return (
@@ -70,7 +68,7 @@ export function SignupForm() {
         options: { data: { display_name: v.display_name, language: v.language }, emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
       });
       if (error) return setError(error.message);
-      if (data.session) { router.push(next === "/dashboard" ? "/children/new" : next); router.refresh(); } else setSent(true);
+      if (data.session) window.location.assign(next === "/dashboard" ? "/children/new" : next); else setSent(true);
     })}>
       <h1 className="h2">Create your account</h1>
       <div><label className="label" htmlFor="display_name">Your name</label><input id="display_name" className="input" autoComplete="name" {...register("display_name")} /><FieldError msg={errors.display_name?.message} /></div>
@@ -110,7 +108,6 @@ export function ForgotForm() {
 }
 
 export function ResetPasswordForm() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const schema = z.object({ password, confirm: z.string() }).refine((v) => v.password === v.confirm, { message: "Passwords don't match", path: ["confirm"] });
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema) });
@@ -119,8 +116,7 @@ export function ResetPasswordForm() {
       setError(null);
       const { error } = await createClient().auth.updateUser({ password: v.password });
       if (error) return setError(error.message);
-      router.push("/dashboard");
-      router.refresh();
+      window.location.assign("/dashboard");
     })}>
       <h1 className="h2">Choose a new password</h1>
       <div><label className="label" htmlFor="password">New password</label><input id="password" type="password" autoComplete="new-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>
