@@ -56,6 +56,7 @@ export default async function ForYouPage() {
 
       <section>
         <h2 className="h2 mb-3">{fil ? "Kapag umiiyak o nag-meltdown ang anak mo" : "When your child is crying or overwhelmed"}</h2>
+        <Link href="/help-now" className="card mb-3 flex items-center gap-3 p-4 transition hover:-translate-y-0.5"><span className="text-3xl" aria-hidden>🧭</span><span><span className="block font-semibold">{fil ? "Ano ang gagawin? — nanghahampas, nagtatantrum, umiiyak at iba pa" : "What to do? — hitting, tantrums, crying and more"}</span><span className="block text-sm text-muted">{fil ? "Maiikling hakbang para sa mahirap na sandali" : "Quick steps for hard moments"}</span></span></Link>
         <ArticleList list={guides} />
       </section>
 

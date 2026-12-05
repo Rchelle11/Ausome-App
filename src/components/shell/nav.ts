@@ -9,6 +9,7 @@ export const NAV: NavItem[] = [
   { href: "/communication", key: "communication", icon: "MessageCircle" },
   { href: "/sensory", key: "sensory", icon: "Sparkles" },
   { href: "/feeding", key: "feeding", icon: "Utensils" },
+  { href: "/help-now", key: "helpNow", icon: "Compass" },
   { href: "/calmsteps", key: "calmsteps", icon: "Heart" },
   { href: "/routines", key: "routines", icon: "CalendarCheck" },
   { href: "/emotions", key: "emotions", icon: "Smile" },

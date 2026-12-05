@@ -31,6 +31,7 @@ export default async function CalmStepsPage({ searchParams }: { searchParams: Pr
   return (
     <div>
       <PageHeader title="CalmSteps" emoji="💜" subtitle="Observe behavior with curiosity, notice patterns, and find calm, child-centred support." />
+      <Link href="/help-now" className="mb-5 flex items-center gap-3 rounded-[var(--radius-card)] bg-lavender p-4 text-white shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5"><span className="text-3xl" aria-hidden>🧭</span><span><span className="block font-semibold">What to do right now?</span><span className="block text-sm opacity-90">Hitting, tantrums, crying, biting, meltdowns and more — quick steps.</span></span></Link>
       <div className="mb-5 space-y-2">
         <Alert tone="danger" title="If your child is in danger">If your child is seriously hurt, has trouble breathing, has a seizure, or may have swallowed something harmful, call 911 (Philippines) or your local emergency number now. This is a medical emergency, not a behavior problem.</Alert>
         <Alert>LittleSteps never decides why a behavior happened. Your notes on possible triggers are observations, and you can mark anything as uncertain. For self-injury or aggression, ask a professional for an individualised plan.</Alert>

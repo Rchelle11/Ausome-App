@@ -21,7 +21,7 @@ const QUICK = [
   { href: "/tracker?add=photo", label: "Upload photo", emoji: "📷", tone: "bg-pink" },
   { href: "/reports", label: "View reports", emoji: "📊", tone: "bg-sky" },
   { href: "/play", label: "Play together", emoji: "🧸", tone: "bg-sage" },
-  { href: "/calmsteps/guides/crying", label: "Crying? Calm guide", emoji: "💧", tone: "bg-lavender-soft" },
+  { href: "/help-now", label: "Hitting, tantrum, crying? What to do", emoji: "🧭", tone: "bg-lavender-soft" },
 ];
 
 export default async function DashboardPage() {
