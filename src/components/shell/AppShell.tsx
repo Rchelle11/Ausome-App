@@ -1,0 +1,147 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, useTransition, type ReactNode } from "react";
+import { ChevronDown, LogOut, Menu, Plus, Shield, X } from "lucide-react";
+import { BOTTOM_NAV, NAV } from "./nav";
+import { Icon } from "./Icon";
+import { getDict, type Lang } from "@/lib/i18n";
+import { selectChild } from "@/lib/actions/records";
+import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
+import { Spinner } from "@/components/ui";
+
+type ChildLite = { id: string; name: string; ageLabel: string; photoUrl: string | null; shared: boolean };
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <Link href="/dashboard" className={cn("flex items-center gap-2 font-bold text-ink", className)}>
+      <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-lavender text-lg text-white" aria-hidden>👣</span>
+      <span className="text-lg tracking-tight">Little<span className="text-lavender">Steps</span></span>
+    </Link>
+  );
+}
+
+function Avatar({ child, size = 36 }: { child: ChildLite | null; size?: number }) {
+  if (child?.photoUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={child.photoUrl} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />;
+  }
+  return <span className="flex items-center justify-center rounded-full bg-pink font-semibold text-[#9a4566]" style={{ width: size, height: size }}>{child?.name?.[0] ?? "?"}</span>;
+}
+
+function ChildSwitcher({ items, activeId, compact }: { items: ChildLite[]; activeId: string | null; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const active = items.find((c) => c.id === activeId) ?? null;
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="listbox"
+        className={cn("flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-left shadow-[var(--shadow-soft)]", compact && "p-1.5 pr-2")}>
+        <Avatar child={active} size={compact ? 30 : 38} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{active?.name ?? "No child selected"}</span>
+          {!compact && active && <span className="block text-xs text-muted">{active.ageLabel}</span>}
+        </span>
+        {pending ? <Spinner /> : <ChevronDown className="h-4 w-4 text-muted" />}
+      </button>
+      {open && (
+        <ul role="listbox" className="absolute left-0 right-0 z-40 mt-2 min-w-56 rounded-2xl bg-white p-1.5 shadow-xl">
+          {items.map((c) => (
+            <li key={c.id}>
+              <button type="button" role="option" aria-selected={c.id === activeId} className={cn("flex w-full items-center gap-2 rounded-xl p-2 text-left text-sm hover:bg-lavender-soft", c.id === activeId && "bg-lavender-soft")}
+                onClick={() => { setOpen(false); start(async () => { await selectChild(c.id); router.refresh(); }); }}>
+                <Avatar child={c} size={28} />
+                <span className="flex-1 truncate">{c.name}</span>
+                {c.shared && <span className="text-[10px] text-muted">shared</span>}
+              </button>
+            </li>
+          ))}
+          <li><Link href="/children/new" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl p-2 text-sm font-medium text-lavender-dark hover:bg-lavender-soft"><Plus className="h-4 w-4" />Add a child</Link></li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function AppShell({ children, lang, items, activeId, isAdmin, displayName }: {
+  children: ReactNode; lang: Lang; items: ChildLite[]; activeId: string | null; isAdmin: boolean; displayName: string;
+}) {
+  const d = getDict(lang);
+  const path = usePathname();
+  const router = useRouter();
+  const [more, setMore] = useState(false);
+  const isActive = (href: string) => path === href || path.startsWith(href + "/");
+
+  const signOut = async () => {
+    await createClient().auth.signOut();
+    router.push("/login");
+    router.refresh();
+  };
+
+  return (
+    <div className="min-h-dvh lg:pl-72">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2">Skip to content</a>
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-[#f1ebe2] bg-white/80 px-4 py-5 backdrop-blur lg:flex">
+        <Logo className="px-2" />
+        <div className="mt-5"><ChildSwitcher items={items} activeId={activeId} /></div>
+        <nav className="mt-5 flex-1 space-y-0.5 overflow-y-auto pr-1" aria-label="Main">
+          {NAV.map((n) => (
+            <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
+              className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition", isActive(n.href) ? "bg-lavender text-white shadow-sm" : "text-ink hover:bg-lavender-soft")}>
+              <Icon name={n.icon} className="h-[18px] w-[18px]" />{d[n.key]}
+            </Link>
+          ))}
+          {isAdmin && (
+            <Link href="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink hover:bg-lavender-soft"><Shield className="h-[18px] w-[18px]" />{d.admin}</Link>
+          )}
+        </nav>
+        <div className="mt-3 flex items-center justify-between border-t border-[#f1ebe2] pt-3 text-sm">
+          <span className="truncate text-muted">{displayName}</span>
+          <button onClick={signOut} className="btn-ghost min-h-9 px-3"><LogOut className="h-4 w-4" />{d.signOut}</button>
+        </div>
+      </aside>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-[#f1ebe2] bg-cream/90 px-3 py-2 backdrop-blur lg:hidden">
+        <Logo className="shrink-0 [&>span:last-child]:hidden sm:[&>span:last-child]:inline" />
+        <div className="min-w-0 flex-1"><ChildSwitcher items={items} activeId={activeId} compact /></div>
+        <button onClick={() => setMore(true)} className="btn-ghost h-11 w-11 px-0" aria-label={d.more}><Menu className="h-5 w-5" /></button>
+      </header>
+
+      <main id="main" className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
+
+      {/* Mobile bottom nav */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#f1ebe2] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary">
+        {BOTTOM_NAV.map((n) => (
+          <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
+            className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium", isActive(n.href) ? "text-lavender-dark" : "text-muted")}>
+            <span className={cn("flex h-8 w-12 items-center justify-center rounded-full", isActive(n.href) && "bg-lavender-soft")}><Icon name={n.icon} className="h-5 w-5" /></span>
+            {d[n.key]}
+          </Link>
+        ))}
+      </nav>
+
+      {/* More menu (mobile) */}
+      {more && (
+        <div className="fixed inset-0 z-50 bg-ink/40 lg:hidden" onClick={() => setMore(false)}>
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={d.more}>
+            <div className="mb-3 flex items-center justify-between"><p className="h2">{d.more}</p><button className="btn-ghost h-10 w-10 px-0" onClick={() => setMore(false)} aria-label="Close"><X className="h-5 w-5" /></button></div>
+            <div className="grid grid-cols-3 gap-2">
+              {NAV.map((n) => (
+                <Link key={n.href} href={n.href} onClick={() => setMore(false)} className={cn("flex flex-col items-center gap-1.5 rounded-2xl p-3 text-center text-xs font-medium", isActive(n.href) ? "bg-lavender text-white" : "bg-lavender-soft/60")}>
+                  <Icon name={n.icon} className="h-5 w-5" />{d[n.key]}
+                </Link>
+              ))}
+              {isAdmin && <Link href="/admin" onClick={() => setMore(false)} className="flex flex-col items-center gap-1.5 rounded-2xl bg-lavender-soft/60 p-3 text-xs font-medium"><Shield className="h-5 w-5" />{d.admin}</Link>}
+            </div>
+            <button onClick={signOut} className="btn-soft mt-4 w-full"><LogOut className="h-4 w-4" />{d.signOut}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
