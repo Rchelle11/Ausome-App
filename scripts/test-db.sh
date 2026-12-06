@@ -20,4 +20,8 @@ set +e
 OUT="$("${PSQL[@]}" -f "$ROOT/supabase/tests/rls_test.sql" 2>&1)"; CODE=$?
 set -e
 echo "$OUT" | grep -E "ok -|PASSED|ERROR|FAILED" | sed -E 's/^psql:[^ ]+ (NOTICE|ERROR): +/\1 /'
+if [ $CODE -eq 0 ]; then
+  "${PSQL[@]}" -f "$ROOT/supabase/seed_community_dev.sql"
+  echo "dev sample community seed loads: $("${PSQL[@]}" -tA -c "select count(*) from public.community_posts where is_seed")" sample posts
+fi
 exit $CODE

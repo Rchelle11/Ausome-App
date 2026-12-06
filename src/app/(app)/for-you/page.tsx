@@ -48,6 +48,14 @@ export default async function ForYouPage() {
         <ArticleList list={wellbeing} />
       </section>
 
+      <Link href="/community" className="card flex items-center gap-4 bg-gradient-to-br from-lavender-soft to-pink/60 p-5 transition hover:-translate-y-0.5">
+        <span className="text-4xl" aria-hidden>🤝</span>
+        <span>
+          <span className="block font-bold">Parent Circle</span>
+          <span className="block text-sm text-muted">{fil ? "Hindi ka nag-iisa. Magtanong at magbahagi kasama ang ibang magulang (opsyonal)." : "You are not alone. Ask and share with other parents (optional)."}</span>
+        </span>
+      </Link>
+
       <section className="card">
         <h2 className="h2">{fil ? "Isang minutong paghinga" : "Take one minute to breathe"}</h2>
         <p className="mt-1 text-sm text-muted">{fil ? "Huminga papasok nang 4 na segundo, palabas nang 6. Puwede mo rin itong gawin kasama ang anak mo." : "In for 4 seconds, out for 6. You can do this with your child too."}</p>

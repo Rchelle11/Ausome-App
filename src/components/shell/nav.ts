@@ -43,6 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "groupYou",
     items: [
       { href: "/for-you", key: "forYou", icon: "HeartHandshake" },
+      { href: "/community", key: "community", icon: "Users" },
       { href: "/learn", key: "learn", icon: "BookOpen" },
       { href: "/reports", key: "reports", icon: "FileText" },
     ],

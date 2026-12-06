@@ -155,5 +155,200 @@ exception when others then raise notice 'ok - parent cannot change own plan (%)'
 end $$;
 select pg_temp.assert((select subscription_tier from public.users where id = '00000000-0000-0000-0000-00000000000a') = 'premium', 'plan not self-upgradable');
 
+-- ===========================================================================
+-- Parent Circle (community)
+-- ===========================================================================
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-00000000000e', 'pro.e@example.com', '{}'),
+ ('00000000-0000-0000-0000-00000000000f', 'parent.f@example.com', '{}');
+set role authenticated;
+
+-- Opt-in: nothing visible before joining
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.community_groups) = 0, 'groups hidden before joining Parent Circle');
+select pg_temp.assert((select count(*) from public.community_categories) = 8, 'eight community categories');
+do $$ begin
+  insert into public.community_posts (author_id, body) values ('00000000-0000-0000-0000-00000000000a', 'hello');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - cannot post before joining';
+end $$;
+-- Professional titles cannot be used in a display name
+do $$ begin
+  insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-00000000000a', 'Dr. Amihan', now());
+  raise exception 'expected title error';
+exception when others then if sqlerrm <> 'PROFESSIONAL_TITLE_NOT_ALLOWED' then raise; end if; raise notice 'ok - professional title blocked in display name';
+end $$;
+-- Guidelines must be accepted; status cannot be self-set
+do $$ begin
+  insert into public.community_members (user_id, display_name) values ('00000000-0000-0000-0000-00000000000a', 'Mama A');
+  raise exception 'expected error';
+exception when not_null_violation or insufficient_privilege then raise notice 'ok - must accept guidelines to join';
+end $$;
+insert into public.community_members (user_id, display_name, accepted_guidelines_at, status, suspended_until) values ('00000000-0000-0000-0000-00000000000a', 'Mama A', now(), 'suspended', now() + interval '9 days');
+select pg_temp.assert((select status from public.community_members where user_id = '00000000-0000-0000-0000-00000000000a') = 'active', 'join forces active status');
+select pg_temp.assert((select count(*) from public.community_groups) = 5, 'five starter groups visible after joining');
+-- Cannot join on someone else's behalf
+do $$ begin
+  insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-00000000000b', 'Spoof', now());
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - cannot enrol another user';
+end $$;
+
+-- Post: author forced, status forced
+insert into public.community_posts (id, author_id, category_id, body, status, is_seed)
+  select '66666666-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', id, 'My son said mama today!', 'removed', true from public.community_categories where slug = 'achievements';
+select pg_temp.assert((select status from public.community_posts where id = '66666666-0000-0000-0000-000000000001') = 'published' and not (select is_seed from public.community_posts where id = '66666666-0000-0000-0000-000000000001'), 'author cannot choose status or seed flag');
+-- Screening sends risky posts to review and opens an urgent auto-report
+insert into public.community_posts (id, author_id, body) values ('66666666-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', 'Has anyone tried MMS to cure autism?');
+select pg_temp.assert((select status from public.community_posts where id = '66666666-0000-0000-0000-000000000002') = 'pending_review', 'dangerous treatment post held for review');
+insert into public.community_posts (id, author_id, body) values ('66666666-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', 'Text me at 0917 123 4567');
+select pg_temp.assert((select moderation_note from public.community_posts where id = '66666666-0000-0000-0000-000000000003') = 'personal_info', 'phone number held for review');
+-- Duplicate detection
+do $$ begin
+  insert into public.community_posts (author_id, body) values ('00000000-0000-0000-0000-00000000000a', 'My son said MAMA today!');
+  raise exception 'expected duplicate';
+exception when others then if sqlerrm <> 'COMMUNITY_DUPLICATE' then raise; end if; raise notice 'ok - duplicate post blocked';
+end $$;
+-- Only verified professionals can publish professional articles
+do $$ begin
+  insert into public.community_posts (author_id, post_type, body) values ('00000000-0000-0000-0000-00000000000a', 'professional', 'Tips');
+  raise exception 'expected error';
+exception when others then if sqlerrm <> 'PROFESSIONAL_ONLY' then raise; end if; raise notice 'ok - unverified user cannot publish as professional';
+end $$;
+-- Image needs own folder + consent
+do $$ begin
+  insert into public.community_posts (author_id, body, image_path, image_consent) values ('00000000-0000-0000-0000-00000000000a', 'photo', '00000000-0000-0000-0000-00000000000b/x.jpg', true);
+  raise exception 'expected error';
+exception when others then if sqlerrm <> 'INVALID_IMAGE' then raise; end if; raise notice 'ok - image must be in own folder';
+end $$;
+insert into storage.objects (bucket_id, name) values ('community-media', '00000000-0000-0000-0000-00000000000a/pic.jpg');
+insert into public.community_posts (id, author_id, body, image_path, image_consent) values ('66666666-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a', 'Our sensory bin', '00000000-0000-0000-0000-00000000000a/pic.jpg', true);
+-- Group post
+insert into public.community_group_members (group_id, user_id, role) select id, '00000000-0000-0000-0000-00000000000a', 'moderator' from public.community_groups where slug = 'autism-parents';
+select pg_temp.assert((select role from public.community_group_members where user_id = '00000000-0000-0000-0000-00000000000a') = 'member', 'cannot make yourself a group moderator');
+insert into public.community_posts (id, author_id, group_id, body) select '66666666-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000a', id, 'Group only post' from public.community_groups where slug = 'autism-parents';
+do $$ begin
+  insert into public.community_posts (author_id, group_id, body) select '00000000-0000-0000-0000-00000000000a', id, 'not a member' from public.community_groups where slug = 'feeding-support';
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - cannot post in a group you have not joined';
+end $$;
+
+-- Parent B: not a member sees nothing
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.community_posts) = 0, 'non-members cannot read community posts');
+select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'community-media') = 0, 'non-members cannot see community images');
+insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-00000000000b', 'Papa B', now());
+select pg_temp.assert((select count(*) from public.community_posts) = 2, 'member sees published public posts only (not held, not group)');
+select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'community-media') = 1, 'member sees image of a visible post');
+select pg_temp.assert(not exists (select 1 from public.community_posts where id = '66666666-0000-0000-0000-000000000005'), 'group post hidden from non-group members');
+-- Others cannot edit or delete A's post
+update public.community_posts set body = 'hacked' where id = '66666666-0000-0000-0000-000000000001';
+delete from public.community_posts where id = '66666666-0000-0000-0000-000000000001';
+select pg_temp.assert((select body from public.community_posts where id = '66666666-0000-0000-0000-000000000001') = 'My son said mama today!', 'cannot edit or delete another parent''s post');
+-- Comment, react, save
+insert into public.community_comments (id, post_id, author_id, body) values ('77777777-0000-0000-0000-000000000001', '66666666-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'So happy for you!');
+insert into public.community_reactions (user_id, post_id, kind) values ('00000000-0000-0000-0000-00000000000b', '66666666-0000-0000-0000-000000000001', 'love');
+insert into public.community_saved_posts (user_id, post_id) values ('00000000-0000-0000-0000-00000000000b', '66666666-0000-0000-0000-000000000001');
+do $$ begin
+  insert into public.community_comments (post_id, author_id, body) values ('66666666-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b', 'reply to held post');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - cannot comment on a post under review';
+end $$;
+-- Diagnosing in a comment is held
+insert into public.community_comments (id, post_id, author_id, body) values ('77777777-0000-0000-0000-000000000002', '66666666-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'Your son definitely has autism.');
+select pg_temp.assert((select status from public.community_comments where id = '77777777-0000-0000-0000-000000000002') = 'pending_review', 'diagnosing comment held for review');
+-- Report: reporter cannot set triage fields
+insert into public.community_reports (reporter_id, post_id, reason, status, priority) values ('00000000-0000-0000-0000-00000000000b', '66666666-0000-0000-0000-000000000001', 'spam', 'dismissed', 'urgent');
+select pg_temp.assert((select status = 'open' and priority = 'normal' and reported_user_id = '00000000-0000-0000-0000-00000000000a' from public.community_reports where reporter_id = '00000000-0000-0000-0000-00000000000b'), 'report triage fields set by the system');
+select pg_temp.assert((select count(*) from public.community_reports) = 1, 'reporters see only their own reports');
+select pg_temp.assert((select count(*) from public.community_moderation_actions) = 0, 'members cannot read the moderation log');
+do $$ begin perform public.community_moderate('post', '66666666-0000-0000-0000-000000000001', 'remove', 'x'); raise exception 'expected forbidden';
+exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - members cannot moderate'; end $$;
+-- No direct messaging exists, and private child data stays private
+select pg_temp.assert(not exists (select 1 from information_schema.tables where table_schema = 'public' and table_name ~ 'message'), 'no direct messaging tables');
+select pg_temp.assert((select count(*) from public.child_profiles) = 0, 'community membership grants no child data');
+
+-- Blocking hides content both ways and stops replies
+insert into public.community_blocks (blocker_id, blocked_id) values ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.assert(not exists (select 1 from public.community_posts where author_id = '00000000-0000-0000-0000-00000000000a'), 'blocked user''s posts hidden');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert(not exists (select 1 from public.community_comments where author_id = '00000000-0000-0000-0000-00000000000b'), 'blocker''s comments hidden from blocked user');
+select pg_temp.assert((select count(*) from public.community_blocks) = 0, 'blocked user cannot see who blocked them');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+delete from public.community_blocks;
+
+-- Three separate reports hide a post until reviewed
+reset role;
+insert into public.community_members (user_id, display_name, accepted_guidelines_at) values
+  ('00000000-0000-0000-0000-00000000000c', 'Ate C', now()), ('00000000-0000-0000-0000-00000000000f', 'Tita F', now());
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c', 'carer.c@example.com');
+insert into public.community_reports (reporter_id, post_id, reason) values ('00000000-0000-0000-0000-00000000000c', '66666666-0000-0000-0000-000000000001', 'harassment');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000f', 'parent.f@example.com');
+insert into public.community_reports (reporter_id, post_id, reason) values ('00000000-0000-0000-0000-00000000000f', '66666666-0000-0000-0000-000000000001', 'child_safety');
+select pg_temp.assert((select priority from public.community_reports where reporter_id = '00000000-0000-0000-0000-00000000000f') = 'urgent', 'child safety reports are urgent');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select status from public.community_posts where id = '66666666-0000-0000-0000-000000000001') = 'pending_review', 'three reports hide the post for review');
+-- The author cannot republish it
+update public.community_posts set status = 'published', body = 'My son said mama today!!' where id = '66666666-0000-0000-0000-000000000001';
+select pg_temp.assert((select status from public.community_posts where id = '66666666-0000-0000-0000-000000000001') = 'pending_review', 'author cannot republish held post');
+
+-- Professional verification: only an administrator can verify
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e', 'pro.e@example.com');
+do $$ begin
+  insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-00000000000e', 'Teacher Liza', now());
+  raise exception 'expected title error';
+exception when others then if sqlerrm <> 'PROFESSIONAL_TITLE_NOT_ALLOWED' then raise; end if; raise notice 'ok - "Teacher" title blocked in display name';
+end $$;
+insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-00000000000e', 'Liza', now());
+insert into public.professional_profiles (id, user_id, profession, status, verified_at) values ('88888888-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000e', 'speech_language_pathologist', 'verified', now());
+select pg_temp.assert((select status from public.professional_profiles where id = '88888888-0000-0000-0000-000000000001') = 'pending', 'cannot self-verify on create');
+update public.professional_profiles set status = 'verified' where id = '88888888-0000-0000-0000-000000000001';
+select pg_temp.assert((select status from public.professional_profiles where id = '88888888-0000-0000-0000-000000000001') = 'pending', 'cannot self-verify on update');
+insert into public.professional_verifications (id, professional_id, user_id, profession, full_name, license_type, license_number, issuing_body, status)
+  values ('99999999-0000-0000-0000-000000000001', '88888888-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000e', 'x', 'Liza Santos', 'Speech-Language Pathologist', '0001234', 'PRC', 'approved');
+select pg_temp.assert((select status from public.professional_verifications where id = '99999999-0000-0000-0000-000000000001') = 'pending', 'verification request starts pending');
+do $$ begin perform public.community_review_professional('99999999-0000-0000-0000-000000000001', true, 'x'); raise exception 'expected forbidden';
+exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - applicant cannot approve own verification'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.professional_profiles) = 0, 'unverified professional profiles are hidden');
+select pg_temp.assert((select count(*) from public.professional_verifications) = 0, 'credential details are private');
+
+-- Admin: review queue, moderation, verification, suspension
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select pg_temp.assert((select count(*) from public.professional_verifications) = 1, 'admin sees verification requests');
+select pg_temp.assert((select count(*) from public.community_reports where reporter_id is null) >= 3, 'screened content appears in the admin review queue');
+select public.community_review_professional('99999999-0000-0000-0000-000000000001', true, 'PRC licence checked');
+select pg_temp.assert((select status from public.professional_profiles where id = '88888888-0000-0000-0000-000000000001') = 'verified', 'admin verifies professional');
+select public.community_moderate('post', '66666666-0000-0000-0000-000000000001', 'restore', 'Reports reviewed — no breach');
+select pg_temp.assert((select status from public.community_posts where id = '66666666-0000-0000-0000-000000000001') = 'published', 'moderator restores post');
+select pg_temp.assert((select count(*) from public.community_reports where post_id = '66666666-0000-0000-0000-000000000001' and comment_id is null and status = 'open') = 0, 'restoring resolves the reports');
+select public.community_moderate('post', '66666666-0000-0000-0000-000000000002', 'remove', 'Dangerous treatment');
+select public.community_moderate('comment', '77777777-0000-0000-0000-000000000002', 'remove', 'Diagnosis');
+select public.community_suspend('00000000-0000-0000-0000-00000000000b', 7, 'Repeated diagnosis comments');
+select pg_temp.assert((select count(*) from public.community_moderation_actions) = 5, 'every moderation decision is logged');
+
+-- Verified professional can now publish; removed and suspended content rules hold
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e', 'pro.e@example.com');
+insert into public.community_posts (author_id, post_type, title, body) values ('00000000-0000-0000-0000-00000000000e', 'professional', 'Building words through play', 'Follow your child''s lead and name what they look at.');
+select pg_temp.assert((select count(*) from public.professional_profiles where status = 'verified') = 1, 'verified badge visible to members');
+update public.professional_profiles set profession = 'occupational_therapist' where id = '88888888-0000-0000-0000-000000000001';
+select pg_temp.assert((select status from public.professional_profiles where id = '88888888-0000-0000-0000-000000000001') = 'pending', 'changing profession needs re-verification');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+do $$ begin
+  insert into public.community_posts (author_id, body) values ('00000000-0000-0000-0000-00000000000b', 'I am back');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - suspended member cannot post';
+end $$;
+update public.community_members set status = 'active', suspended_until = null where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.assert((select status from public.community_members where user_id = '00000000-0000-0000-0000-00000000000b') = 'suspended', 'cannot lift own suspension');
+select pg_temp.assert(not exists (select 1 from public.community_posts where id = '66666666-0000-0000-0000-000000000002'), 'removed post hidden from members');
+-- Leaving Parent Circle deletes the member's posts and comments
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+delete from public.community_members where user_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.assert((select count(*) from public.community_posts where author_id = '00000000-0000-0000-0000-00000000000a') = 0, 'leaving removes your posts');
+select pg_temp.assert((select count(*) from public.community_posts) = 0, 'after leaving, community is hidden again');
+
 reset role;
 \echo ALL RLS TESTS PASSED
