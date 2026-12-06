@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 type Tab = "feed" | "questions" | "groups" | "professionals" | "saved" | "settings" | null;
 
 export async function CommunityShell({ tab, children, action }: { tab: Tab; children: ReactNode; action?: ReactNode }) {
-  const { t, suspended, member, fil } = await getCommunity();
+  const { t, suspended, member, fil, hasPlus } = await getCommunity();
   const tabs: { key: Exclude<Tab, null | "settings">; href: string; label: string }[] = [
     { key: "feed", href: "/community", label: t.feed },
     { key: "questions", href: "/community/questions", label: t.questions },
@@ -44,7 +44,13 @@ export async function CommunityShell({ tab, children, action }: { tab: Tab; chil
           ? `Naka-pause ang pag-post mo${member?.suspended_until ? ` hanggang ${new Date(member.suspended_until).toLocaleDateString("fil-PH")}` : ""} dahil sa paglabag sa alituntunin. Puwede ka pa ring magbasa.`
           : `Your posting is paused${member?.suspended_until ? ` until ${new Date(member.suspended_until).toLocaleDateString("en-PH")}` : ""} because of a guidelines issue. You can still read.`}</p>
       )}
-      {action && <div className="mb-4">{action}</div>}
+      {member && !hasPlus && !suspended && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-3 text-sm shadow-[var(--shadow-soft)]">
+          <span>{fil ? "Libre ang pagbasa. Para mag-post, mag-comment, mag-react at sumali sa grupo, kailangan ang Plus." : "Reading is free. Posting, commenting, reacting and joining groups need Plus."}</span>
+          <Link href="/upgrade" className="btn-secondary min-h-10">⭐ {fil ? "Tingnan ang Plus" : "See Plus"}</Link>
+        </div>
+      )}
+      {action && hasPlus && <div className="mb-4">{action}</div>}
       {children}
     </div>
   );

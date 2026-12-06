@@ -33,13 +33,15 @@ insert into public.developmental_milestones (id, child_id, title, category) valu
 update public.developmental_milestones set status = 'emerging' where id = '22222222-2222-2222-2222-222222222222';
 select pg_temp.assert((select count(*) from public.milestone_observations where milestone_id = '22222222-2222-2222-2222-222222222222') = 2, 'milestone status history recorded');
 
--- free plan limit: second child rejected
+-- free plan limit: a fourth child is rejected (the block rolls back the two test children)
 do $$ begin
   insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Second', '2022-01-01');
+  insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Third', '2022-01-01');
+  insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Fourth', '2022-01-01');
   raise exception 'expected limit error';
 exception when others then
   if sqlerrm not like 'CHILD_LIMIT_REACHED%' then raise; end if;
-  raise notice 'ok - free plan limited to one child';
+  raise notice 'ok - free plan limited to three children';
 end $$;
 
 -- demo child does not count toward limit
@@ -127,16 +129,32 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.
 select pg_temp.assert((select count(*) from public.child_profiles) = 0, 'admin cannot read child data without authorisation');
 select pg_temp.assert((select count(*) from public.audit_logs where table_name = 'caregiver_permissions') >= 2, 'permission changes audited');
 select pg_temp.assert((public.admin_stats() ->> 'users')::int = 4, 'admin stats');
-select public.admin_set_user('00000000-0000-0000-0000-00000000000a', 'parent', 'premium', false);
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-00000000000a', 'parent', 'premium', false); raise exception 'expected error';
+exception when others then if sqlerrm <> 'Invalid plan' then raise; end if; raise notice 'ok - old plan names rejected'; end $$;
+select public.admin_set_user('00000000-0000-0000-0000-00000000000a', 'parent', 'plus', false);
 
 -- Non-admin cannot use admin RPCs or read audit logs
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
 select pg_temp.assert((select count(*) from public.audit_logs) = 0, 'parents cannot read audit logs');
 do $$ begin perform public.admin_stats(); raise exception 'expected forbidden';
 exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - admin_stats forbidden for parents'; end $$;
--- premium now allows a second child
+-- users cannot give themselves Plus
+do $$ begin update public.users set subscription_tier = 'free' where id = '00000000-0000-0000-0000-00000000000a';
+exception when others then if sqlerrm not like 'Not allowed%' then raise; end if; end $$;
+select pg_temp.assert((select subscription_tier from public.users where id = '00000000-0000-0000-0000-00000000000a') = 'plus', 'plan cannot be changed by the user');
+do $$ begin perform public.start_plus_checkout('weekly'); raise exception 'expected error';
+exception when others then if sqlerrm <> 'INVALID_PLAN' then raise; end if; raise notice 'ok - only real plans can be bought'; end $$;
+select pg_temp.assert((select amount_centavos from public.start_plus_checkout('yearly')) = 199900, 'price comes from the database');
+do $$ begin
+  insert into public.payment_records (user_id, billing_cycle, amount_centavos, status) values ('00000000-0000-0000-0000-00000000000a', 'monthly', 1, 'paid');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - payments cannot be written from the browser';
+end $$;
+do $$ begin perform public.confirm_plus_payment('evt_x', 'checkout_session.payment.paid', 'cs_x', 19900, 'pay_x', 'gcash'); raise exception 'expected error';
+exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - only the server webhook can confirm payments'; end $$;
+-- plus allows more children
 insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Second', '2022-01-01');
-select pg_temp.assert((select count(*) from public.child_profiles where not is_demo) = 2, 'premium allows additional children');
+select pg_temp.assert((select count(*) from public.child_profiles where not is_demo) = 2, 'plus allows additional children');
 -- seed content visible
 select pg_temp.assert((select count(*) from public.activity_library) >= 20, 'activity library visible');
 select pg_temp.assert((select count(*) from public.educational_content where content_type = 'calm_guide') = 12, 'twelve CalmSteps guides');
@@ -149,11 +167,11 @@ select pg_temp.assert((select review_status from public.activity_library where i
 select pg_temp.assert(public.consume_ai_message() >= 0, 'AI allowance consumed');
 select pg_temp.assert((select ai_messages_used from public.users where id = '00000000-0000-0000-0000-00000000000a') = 1, 'AI usage counted');
 do $$ begin
-  update public.users set subscription_tier = 'family' where id = '00000000-0000-0000-0000-00000000000a';
+  update public.users set subscription_tier = 'free' where id = '00000000-0000-0000-0000-00000000000a';
   raise notice 'ok - tier unchanged (no update policy)';
 exception when others then raise notice 'ok - parent cannot change own plan (%)', sqlerrm;
 end $$;
-select pg_temp.assert((select subscription_tier from public.users where id = '00000000-0000-0000-0000-00000000000a') = 'premium', 'plan not self-upgradable');
+select pg_temp.assert((select subscription_tier from public.users where id = '00000000-0000-0000-0000-00000000000a') = 'plus', 'plan not self-changeable');
 
 -- ===========================================================================
 -- Parent Circle (community)
@@ -239,6 +257,25 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example
 select pg_temp.assert((select count(*) from public.community_posts) = 0, 'non-members cannot read community posts');
 select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'community-media') = 0, 'non-members cannot see community images');
 insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-00000000000b', 'Papa B', now());
+-- Free members can read but not post, comment, react or join groups
+do $$ begin
+  insert into public.community_posts (author_id, body) values ('00000000-0000-0000-0000-00000000000b', 'free post');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - free members cannot post';
+end $$;
+do $$ begin
+  insert into public.community_reactions (user_id, post_id, kind) values ('00000000-0000-0000-0000-00000000000b', '66666666-0000-0000-0000-000000000001', 'love');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - free members cannot react';
+end $$;
+do $$ begin
+  insert into public.community_group_members (group_id, user_id) select id, '00000000-0000-0000-0000-00000000000b' from public.community_groups where slug = 'feeding-support';
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - free members cannot join groups';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select public.admin_set_user('00000000-0000-0000-0000-00000000000b', 'parent', 'plus', false);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 select pg_temp.assert((select count(*) from public.community_posts) = 2, 'member sees published public posts only (not held, not group)');
 select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'community-media') = 1, 'member sees image of a visible post');
 select pg_temp.assert(not exists (select 1 from public.community_posts where id = '66666666-0000-0000-0000-000000000005'), 'group post hidden from non-group members');

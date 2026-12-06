@@ -13,9 +13,11 @@ export const getCommunity = cache(async () => {
   const { data } = await s.supabase.from("community_members")
     .select("user_id,display_name,status,suspended_until").eq("user_id", s.user.id).maybeSingle();
   const member = (data ?? null) as Member | null;
+  const { data: plus } = await s.supabase.rpc("community_has_plus");
+  const hasPlus = plus === true;
   const suspended = !!member && member.status === "suspended" && (!member.suspended_until || Date.parse(member.suspended_until) > Date.now());
   const lang = s.profile.language;
-  return { ...s, member, suspended, lang, fil: lang === "fil", t: communityText(lang), isStaff: ["admin", "reviewer"].includes(s.appUser.app_role) };
+  return { ...s, member, suspended, hasPlus, lang, fil: lang === "fil", t: communityText(lang), isStaff: ["admin", "reviewer"].includes(s.appUser.app_role) };
 });
 
 export const POST_SELECT =

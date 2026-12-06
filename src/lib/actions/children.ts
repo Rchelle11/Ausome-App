@@ -24,7 +24,7 @@ export async function createChild(input: ChildInput): Promise<ActionResult<{ id:
   if (!user) return { ok: false, error: "Not signed in" };
   const { data, error } = await supabase.from("child_profiles").insert({ ...clean(parsed.data), owner_id: user.id }).select("id").single();
   if (error) {
-    if (error.message.includes("CHILD_LIMIT_REACHED")) return { ok: false, error: "Your current plan allows one child profile. Upgrade to Premium to add more children." };
+    if (error.message.includes("CHILD_LIMIT_REACHED")) return { ok: false, error: "You've reached the child profile limit for your plan (Free: 3, Plus: 10). Your existing children are not affected. Upgrade to Plus to add more." };
     return { ok: false, error: error.message };
   }
   await setActive(data.id);

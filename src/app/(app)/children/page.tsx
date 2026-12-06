@@ -1,3 +1,4 @@
+import { CHILD_LIMIT, tierOf } from "@/lib/plans";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getChildren, getSession, signedUrl } from "@/lib/session";
@@ -12,12 +13,13 @@ export default async function ChildrenPage() {
   const { user, appUser } = await getSession();
   const { children } = await getChildren();
   const photos = await Promise.all(children.map((c) => signedUrl(c.photo_path)));
-  const limit = appUser.subscription_tier === "free" ? 1 : appUser.subscription_tier === "premium" ? 5 : 10;
+  const tier = tierOf(appUser.subscription_tier);
+  const limit = CHILD_LIMIT[tier];
   const owned = children.filter((c) => c.owner_id === user.id && !c.is_demo).length;
   return (
     <div>
-      <PageHeader title="My Children" emoji="👶" subtitle={`Your ${appUser.subscription_tier} plan includes ${limit} child profile${limit > 1 ? "s" : ""} (${owned} used). Children shared with you appear here too.`}
-        actions={<>{owned < limit ? <Link href="/children/new" className="btn-primary"><Plus className="h-4 w-4" />Add a child</Link> : <Link href="/settings#plan" className="btn-soft">Upgrade to add more</Link>}<DemoButton /></>} />
+      <PageHeader title="My Children" emoji="👶" subtitle={`Your ${tier === "plus" ? "Plus" : "Free"} plan includes ${limit} child profiles (${owned} used). Children shared with you appear here too.`}
+        actions={<>{owned < limit ? <Link href="/children/new" className="btn-primary"><Plus className="h-4 w-4" />Add a child</Link> : <Link href="/upgrade" className="btn-secondary">{tier === "plus" ? "Plan limit reached" : "Upgrade to Plus to add more"}</Link>}<DemoButton /></>} />
       {children.length === 0 ? (
         <EmptyState icon="👶" title="No child profiles yet" hint="Create a profile to start tracking, or load a clearly-labelled demo profile to explore." action={<Link href="/children/new" className="btn-primary">Add a child</Link>} />
       ) : (

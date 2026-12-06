@@ -19,6 +19,7 @@ const NOT_SIGNED_IN = { ok: false as const, error: "Please sign in again." };
 
 function friendly(message: string, fil: boolean): string {
   const m: [RegExp, string, string][] = [
+    [/PLUS_REQUIRED/, "Reading Parent Circle is free. Posting, commenting, reacting and joining groups are part of LittleSteps Plus.", "Libre ang pagbasa sa Parent Circle. Kasama sa LittleSteps Plus ang pag-post, pag-comment, pag-react at pagsali sa grupo."],
     [/COMMUNITY_RATE_LIMIT/, "You're posting very quickly. Please wait a little and try again.", "Masyadong mabilis ang pag-post. Maghintay muna sandali at subukang muli."],
     [/COMMUNITY_DUPLICATE/, "You already posted this.", "Nai-post mo na ito."],
     [/PROFESSIONAL_TITLE_NOT_ALLOWED/, "Please don't use professional titles (Dr., SLP, OT, Teacher…) in your name. Verified professionals get a badge instead.", "Huwag gumamit ng propesyonal na titulo (Dr., SLP, OT, Teacher…) sa pangalan. May badge ang mga beripikadong propesyonal."],
@@ -31,6 +32,13 @@ function friendly(message: string, fil: boolean): string {
   for (const [re, e, f] of m) if (re.test(message)) return fil ? f : e;
   return message;
 }
+
+/** Read free, participate with Plus (also enforced by RLS). */
+async function needsPlus(c: NonNullable<Awaited<ReturnType<typeof ctx>>>) {
+  const { data } = await c.supabase.rpc("community_has_plus");
+  return data !== true;
+}
+const PLUS = (fil: boolean) => ({ ok: false as const, error: friendly("PLUS_REQUIRED", fil) });
 
 const done = (paths: string[] = []) => {
   revalidatePath("/community", "layout");
@@ -92,6 +100,7 @@ export async function createPost(input: z.infer<typeof postSchema>): Promise<Act
   const p = postSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0].message };
   if (p.data.image_path && !p.data.image_path.startsWith(`${c.user.id}/`)) return { ok: false, error: friendly("INVALID_IMAGE", c.fil) };
+  if (await needsPlus(c)) return PLUS(c.fil);
   if (p.data.post_type === "question" && !p.data.title) return { ok: false, error: c.fil ? "Lagyan ng maikling tanong ang pamagat." : "Please add your question as a short title." };
   const { data, error } = await c.supabase.from("community_posts").insert({
     author_id: c.user.id,
@@ -143,6 +152,7 @@ export async function addComment(postId: string, body: string): Promise<ActionRe
   const c = await ctx(); if (!c) return NOT_SIGNED_IN;
   const b = commentBody.safeParse(body);
   if (!id.safeParse(postId).success || !b.success) return { ok: false, error: b.success ? "Invalid input" : b.error.issues[0].message };
+  if (await needsPlus(c)) return PLUS(c.fil);
   const { data, error } = await c.supabase.from("community_comments").insert({ post_id: postId, author_id: c.user.id, body: b.data }).select("status,moderation_note").single();
   if (error) return { ok: false, error: friendly(error.message, c.fil) };
   done([`/community/post/${postId}`]);
@@ -188,6 +198,7 @@ export async function toggleReaction(target: { postId?: string; commentId?: stri
     done();
     return { ok: true, data: { on: false } };
   }
+  if (await needsPlus(c)) return PLUS(c.fil);
   const { error } = await c.supabase.from("community_reactions").insert({ user_id: c.user.id, [col]: targetId, kind: kk.data });
   if (error) return { ok: false, error: friendly(error.message, c.fil) };
   done();
@@ -260,6 +271,7 @@ export async function unblockUser(userId: string): Promise<ActionResult> {
 export async function joinGroup(groupId: string): Promise<ActionResult<{ status: string }>> {
   const c = await ctx(); if (!c) return NOT_SIGNED_IN;
   if (!id.safeParse(groupId).success) return { ok: false, error: "Invalid input" };
+  if (await needsPlus(c)) return PLUS(c.fil);
   const { data, error } = await c.supabase.from("community_group_members").insert({ group_id: groupId, user_id: c.user.id }).select("status").single();
   if (error) return { ok: false, error: friendly(error.message, c.fil) };
   done();

@@ -71,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/messages", key: "messages", icon: "MessageCircle" },
       { href: "/notifications", key: "notifications", icon: "Bell" },
       { href: "/children", key: "children", icon: "Baby" },
+      { href: "/billing", key: "billing", icon: "Star" },
       { href: "/settings", key: "settings", icon: "Settings" },
     ],
   },

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { formatDate, humanize } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/server";
@@ -5,12 +6,6 @@ import { Badge } from "@/components/ui";
 import { ProfileForm, PasswordForm, LeaveButton, SignOutButton, NotificationPrefsForm, type NotifPrefs } from "./SettingsForms";
 
 export const metadata = { title: "Settings" };
-
-const PLANS = [
-  { tier: "free", name: "Free", children: "1 child", ai: "20 AI messages / month", extras: "All trackers, AAC board, CalmSteps guides, reports" },
-  { tier: "premium", name: "Premium", children: "Up to 5 children", ai: "300 AI messages / month", extras: "Everything in Free, plus premium activity content" },
-  { tier: "family", name: "Family", children: "Up to 10 children", ai: "600 AI messages / month", extras: "Everything in Premium, for larger families and care teams" },
-];
 
 export default async function SettingsPage() {
   const { supabase, user, appUser, profile } = await getSession();
@@ -35,16 +30,12 @@ export default async function SettingsPage() {
         <h2 className="h2 mb-3">Change password</h2>
         <PasswordForm />
       </section>
-      <section className="card">
+      <section className="card scroll-mt-20" id="plan">
         <h2 className="h2 mb-1">Plan</h2>
-        <p className="mb-3 text-sm text-muted">Your current plan: <strong>{PLANS.find((p) => p.tier === appUser.subscription_tier)?.name ?? humanize(appUser.subscription_tier)}</strong>. Online payment isn&apos;t available yet — plan changes are made by the LittleSteps team.</p>
-        <div className="grid gap-3 md:grid-cols-3">
-          {PLANS.map((p) => (
-            <div key={p.tier} className={`rounded-2xl border p-4 ${p.tier === appUser.subscription_tier ? "border-lavender bg-lavender-soft" : "border-line"}`}>
-              <div className="mb-1 flex items-center justify-between"><span className="font-semibold">{p.name}</span>{p.tier === appUser.subscription_tier && <Badge tone="lavender">Current</Badge>}</div>
-              <ul className="space-y-1 text-sm text-muted"><li>{p.children}</li><li>{p.ai}</li><li>{p.extras}</li></ul>
-            </div>
-          ))}
+        <p className="mb-3 text-sm text-muted">Your current plan: <strong>{appUser.subscription_tier === "plus" ? "Plus" : "Free"}</strong>. Free includes up to 3 children; Plus up to 10 and full Parent Circle participation.</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/billing" className="btn-secondary">Plan and billing</Link>
+          {appUser.subscription_tier !== "plus" && <Link href="/upgrade" className="btn-primary">See Plus</Link>}
         </div>
         <p className="mt-2 text-xs text-muted">Demo children don&apos;t count toward the child limit.</p>
       </section>

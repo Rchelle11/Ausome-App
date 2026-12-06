@@ -17,7 +17,7 @@ type RawComment = {
 export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
   const { id } = await params;
   const { edit } = await searchParams;
-  const { supabase, member, user, profile, t, fil, suspended } = await getCommunity();
+  const { supabase, member, user, profile, t, fil, suspended, hasPlus } = await getCommunity();
   if (!member) return <JoinScreen />;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
@@ -50,7 +50,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
 
   const closed = post.status !== "published"
     ? (fil ? "Hindi pa puwedeng magkomento habang sinusuri ang post." : "Comments are closed while the post is being reviewed.")
-    : suspended ? (fil ? "Naka-pause ang pag-post mo sa ngayon." : "Your posting is paused for now.") : undefined;
+    : suspended ? (fil ? "Naka-pause ang pag-post mo sa ngayon." : "Your posting is paused for now.")
+    : !hasPlus ? (fil ? "Libre ang pagbasa. Kailangan ang Plus para mag-comment (Settings → Plan)." : "Reading is free. Commenting needs Plus (see Plan & billing).") : undefined;
 
   return (
     <CommunityShell tab={null}>

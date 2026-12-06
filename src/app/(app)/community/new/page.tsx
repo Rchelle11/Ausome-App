@@ -7,7 +7,7 @@ export const metadata = { title: "New post" };
 
 export default async function NewPostPage({ searchParams }: { searchParams: Promise<{ type?: string; c?: string; group?: string }> }) {
   const { type, c, group: groupSlug } = await searchParams;
-  const { supabase, member, suspended, user, profile, fil, t } = await getCommunity();
+  const { supabase, member, suspended, user, profile, fil, t, hasPlus } = await getCommunity();
   if (!member) return <JoinScreen />;
   const [{ data: categories }, { data: pro }, groupRes] = await Promise.all([
     supabase.from("community_categories").select("id,slug,name_en,name_fil,emoji").order("sort_order"),
@@ -21,7 +21,12 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
   return (
     <CommunityShell tab={null}>
       <h2 className="h2 mb-3">{initialType === "question" ? t.askQuestion : t.newPost}</h2>
-      {suspended ? <p className="card text-sm">{fil ? "Naka-pause ang pag-post mo sa ngayon." : "Your posting is paused for now."}</p> : (
+      {!hasPlus ? (
+        <div className="card space-y-2 text-sm">
+          <p>{fil ? "Kasama sa LittleSteps Plus ang pag-post sa Parent Circle. Libre pa rin ang pagbasa." : "Posting in Parent Circle is part of LittleSteps Plus. Reading stays free."}</p>
+          <Link href="/upgrade" className="btn-primary">⭐ {fil ? "Tingnan ang Plus" : "See Plus"}</Link>
+        </div>
+      ) : suspended ? <p className="card text-sm">{fil ? "Naka-pause ang pag-post mo sa ngayon." : "Your posting is paused for now."}</p> : (
         <Composer lang={profile.language} userId={user.id} categories={categories ?? []} initialType={initialType} initialCategory={c} isProfessional={isPro}
           group={group ? { id: group.id, name: fil ? group.name_fil : group.name_en } : null} />
       )}
