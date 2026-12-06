@@ -17,7 +17,7 @@ function FieldError({ msg }: { msg?: string }) {
 }
 
 function safeNext(n: string | null) {
-  return n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
+  return n && /^\/[A-Za-z0-9\-_/?=&%.]*$/.test(n) && !n.startsWith("//") && !n.includes("*") ? n : "/";
 }
 
 export function LoginForm() {
