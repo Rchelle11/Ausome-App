@@ -11,18 +11,28 @@ import { AffirmationCard } from "@/components/AffirmationCard";
 
 export const metadata = { title: "Dashboard" };
 
+/** The six things parents record most often. Everything else lives in the menu. */
 const QUICK = [
-  { href: "/tracker?add=journal", label: "Add observation", emoji: "📝", tone: "bg-lavender-soft" },
-  { href: "/feeding?add=meals", label: "Record a meal", emoji: "🍽️", tone: "bg-pink" },
-  { href: "/calmsteps?add=behavior", label: "Record behavior", emoji: "💜", tone: "bg-sky" },
-  { href: "/milestones?add=milestones", label: "Track milestone", emoji: "🌟", tone: "bg-sage" },
-  { href: "/learning", label: "Add activity", emoji: "🧩", tone: "bg-cream border border-[#f0e6d8]" },
-  { href: "/communication?add=communication", label: "Record communication", emoji: "🗣️", tone: "bg-lavender-soft" },
-  { href: "/tracker?add=photo", label: "Upload photo", emoji: "📷", tone: "bg-pink" },
-  { href: "/reports", label: "View reports", emoji: "📊", tone: "bg-sky" },
-  { href: "/play", label: "Play together", emoji: "🧸", tone: "bg-sage" },
-  { href: "/help-now", label: "Hitting, tantrum, crying? What to do", emoji: "🧭", tone: "bg-lavender-soft" },
-];
+  { href: "/tracker?add=journal", label: { en: "Add observation", fil: "Magtala ng obserbasyon" }, emoji: "📝", tone: "bg-lavender-soft" },
+  { href: "/calmsteps?add=behavior", label: { en: "Record behavior", fil: "Itala ang kilos" }, emoji: "💜", tone: "bg-sky" },
+  { href: "/feeding?add=meals", label: { en: "Record a meal", fil: "Itala ang kain" }, emoji: "🍽️", tone: "bg-pink" },
+  { href: "/communication?add=communication", label: { en: "Communication", fil: "Komunikasyon" }, emoji: "🗣️", tone: "bg-sage" },
+  { href: "/milestones?add=milestones", label: { en: "New skill / milestone", fil: "Bagong kasanayan" }, emoji: "🌟", tone: "bg-cream border border-[#f0e6d8]" },
+  { href: "/tracker?add=photo", label: { en: "Add a photo", fil: "Magdagdag ng litrato" }, emoji: "📷", tone: "bg-lavender-soft" },
+] as const;
+
+function HardMoment({ title, hint }: { title: string; hint: string }) {
+  return (
+    <Link href="/help-now" className="flex items-center gap-4 rounded-[var(--radius-card)] bg-lavender p-5 text-white shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:shadow-lg">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/20 text-3xl" aria-hidden>🧭</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-bold leading-tight">{title}</span>
+        <span className="mt-0.5 block text-sm opacity-90">{hint}</span>
+      </span>
+      <span className="text-2xl" aria-hidden>›</span>
+    </Link>
+  );
+}
 
 export default async function DashboardPage() {
   const { supabase, profile, appUser } = await getSession();
@@ -36,6 +46,7 @@ export default async function DashboardPage() {
     return (
       <div>
         <h1 className="h1">{greeting}, {name} 👋</h1>
+        <div className="mt-6"><HardMoment title={d.hardMomentTitle} hint={d.hardMomentHint} /></div>
         <div className="mt-6"><AffirmationCard lang={profile.language} startIndex={Math.floor(Date.now() / 86400000)} /></div>
         <div className="mt-6"><EmptyState icon="👶" title={d.noChild} hint="Everything in LittleSteps is organised around your child's individual profile." action={<Link href="/children/new" className="btn-primary"><Plus className="h-4 w-4" />{d.addChild}</Link>} /></div>
       </div>
@@ -98,18 +109,20 @@ export default async function DashboardPage() {
         </Alert>
       )}
 
-      <AffirmationCard lang={profile.language} startIndex={Math.floor(Date.now() / 86400000)} />
+      <HardMoment title={d.hardMomentTitle} hint={d.hardMomentHint} />
 
-      <section aria-label={d.quickActions}>
-        <h2 className="h2 mb-3">{d.quickActions}</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <section aria-label={d.quickLog}>
+        <h2 className="h2 mb-3">{d.quickLog}</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {QUICK.map((q) => (
-            <Link key={q.label} href={q.href} className={`flex min-h-20 flex-col justify-between rounded-2xl p-3.5 text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-md ${q.tone}`}>
-              <span className="text-2xl" aria-hidden>{q.emoji}</span>{q.label}
+            <Link key={q.href} href={q.href} className={`flex min-h-20 flex-col justify-between rounded-2xl p-3.5 text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-md ${q.tone}`}>
+              <span className="text-2xl" aria-hidden>{q.emoji}</span>{q.label[profile.language]}
             </Link>
           ))}
         </div>
       </section>
+
+      <AffirmationCard lang={profile.language} startIndex={Math.floor(Date.now() / 86400000)} />
 
       <section aria-label={d.todayOverview}>
         <h2 className="h2 mb-3">{d.todayOverview}</h2>

@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session";
 import { PageHeader } from "@/components/ui/server";
 import { Badge } from "@/components/ui";
 import { AffirmationCard } from "@/components/AffirmationCard";
-import { Breathing } from "@/components/play/Breathing";
+import { Breathing } from "@/components/Breathing";
 
 export const metadata = { title: "For you" };
 
