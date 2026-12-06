@@ -10,11 +10,11 @@ export type ListingCard = {
   id: string; full_name: string; credentials_suffix: string | null; photo_path: string | null; photo_url: string | null;
   category: Category | null; languages: string[]; focus_areas: string[]; offers_online: boolean; offers_in_person: boolean;
   accepts_app_requests: boolean; is_seed: boolean; city: string | null; region: string | null; clinic: string | null;
-  distance_km: number | null; services: string[]; saved: boolean;
+  distance_km: number | null; services: string[]; saved: boolean; fee_min: number | null; fee_max: number | null;
 };
 
 export const CARD_SELECT =
-  "id,full_name,credentials_suffix,photo_path,languages,focus_areas,offers_online,offers_in_person,accepts_app_requests,is_seed,user_id," +
+  "id,full_name,credentials_suffix,photo_path,languages,focus_areas,offers_online,offers_in_person,accepts_app_requests,is_seed,user_id,fee_min,fee_max," +
   "category:specialist_categories(id,slug,position,emoji,name_en,name_fil,autism_role,scope_en,scope_fil)," +
   "clinics:specialist_clinics(name,position,locations:clinic_locations(city,region,is_primary))," +
   "services:specialist_services(service)";
@@ -22,6 +22,7 @@ export const CARD_SELECT =
 type RawCard = {
   id: string; full_name: string; credentials_suffix: string | null; photo_path: string | null; languages: string[]; focus_areas: string[];
   offers_online: boolean; offers_in_person: boolean; accepts_app_requests: boolean; is_seed: boolean; user_id: string | null;
+  fee_min: number | null; fee_max: number | null;
   category: Category | null;
   clinics: { name: string; position: number; locations: { city: string; region: string; is_primary: boolean }[] }[];
   services: { service: string }[];
@@ -63,6 +64,7 @@ export async function loadCards(ids: string[], distances: Record<string, number 
       focus_areas: r.focus_areas ?? [], offers_online: r.offers_online, offers_in_person: r.offers_in_person,
       accepts_app_requests: r.accepts_app_requests && !!r.user_id, is_seed: r.is_seed, city: loc?.city ?? null, region: loc?.region ?? null,
       clinic: clinic?.name ?? null, distance_km: distances[r.id] ?? null, services: (r.services ?? []).map((s) => s.service), saved: saved.has(r.id),
+      fee_min: r.fee_min, fee_max: r.fee_max,
     }];
   }));
   return ids.map((id) => byId.get(id)).filter((x): x is ListingCard => !!x);

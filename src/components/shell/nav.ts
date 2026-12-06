@@ -9,11 +9,17 @@ export type NavGroup = { key: DictKey | null; items: NavItem[] };
  */
 export const PRIMARY_NAV: NavItem[] = [
   { href: "/dashboard", key: "home", icon: "Home" },
-  { href: "/my-child", key: "myChild", icon: "Baby",
+  { href: "/my-child", key: "tracker", icon: "Sprout",
     match: ["/children", "/tracker", "/development", "/milestones", "/communication", "/sensory", "/feeding", "/sleep-health", "/therapy", "/reports"] },
   { href: "/activities", key: "activities", icon: "Puzzle", match: ["/routines", "/learning", "/daily-living", "/emotions"] },
   { href: "/community", key: "communityShort", icon: "Users" },
+  { href: "/profile", key: "profile", icon: "UserRound", match: ["/settings", "/billing", "/support", "/specialists", "/messages", "/notifications", "/for-you", "/learn", "/calmsteps"] },
+];
+
+/** Shown right under the main places on desktop; on phones they live on Home, Profile and the AI button. */
+export const DESKTOP_EXTRA: NavItem[] = [
   { href: "/specialists", key: "specialistsShort", icon: "UserSearch" },
+  { href: "/assistant", key: "assistant", icon: "Bot" },
 ];
 
 /** Help in a hard moment stays one tap away on every screen. */

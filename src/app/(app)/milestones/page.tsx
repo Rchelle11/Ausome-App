@@ -9,6 +9,7 @@ import { SimpleBar } from "@/components/charts";
 import { RecordManager } from "@/components/records/RecordManager";
 import { TabPanels } from "@/components/TabPanels";
 import { TemplatePicker } from "./TemplatePicker";
+import { CategoryCards, StateLegend } from "@/components/development/CategoryCards";
 
 export const metadata = { title: "Milestones" };
 
@@ -35,6 +36,11 @@ export default async function MilestonesPage({ searchParams }: { searchParams: P
     for (const s of MILESTONE_STATUS.slice(1)) row[s.value] = history.filter((h) => String(h.created_at).startsWith(m) && h.status === s.value).length;
     return row;
   });
+  const obsByCategory: Record<string, number> = {};
+  for (const h of history) {
+    const cat = (h.developmental_milestones as { category?: string } | null)?.category;
+    if (cat) obsByCategory[cat] = (obsByCategory[cat] ?? 0) + 1;
+  }
   const thisMonth = history.filter((h) => String(h.created_at).startsWith(months[5]));
 
   const tabs = [
@@ -78,10 +84,17 @@ export default async function MilestonesPage({ searchParams }: { searchParams: P
 
   return (
     <div>
-      <PageHeader title="Milestones" emoji="🌟" subtitle={`Track ${child.name}'s skills at their own pace. Statuses: not yet observed, emerging, with support, independent.`}
+      <PageHeader title="Milestones" emoji="🌟" mascot="bear" mood="celebrate" subtitle={`Track ${child.name}'s skills at their own pace. Statuses: not yet observed, emerging, with support, independent.`}
         actions={edit ? <TemplatePicker childId={child.id} existing={milestones.map((m) => String(m.title))} ageMonths={ageFromBirthday(child.birthday).months} /> : undefined} />
       <div className="mb-5"><Alert>Milestone tracking is <strong>developmental monitoring</strong> — it is different from standardised screening or diagnosis by a professional. There is no score. If you have concerns, or notice your child losing skills, talk to your pediatrician.</Alert></div>
-      <TabPanels tabs={tabs} />
+      <section className="mb-6" aria-labelledby="areas">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <h2 id="areas" className="h2 whitespace-nowrap">Development areas</h2>
+          <StateLegend />
+        </div>
+        <CategoryCards milestones={milestones} observations={obsByCategory} href="/milestones#tabs" />
+      </section>
+      <div id="tabs"><TabPanels tabs={tabs} /></div>
     </div>
   );
 }

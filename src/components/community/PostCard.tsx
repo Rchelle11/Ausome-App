@@ -26,7 +26,7 @@ export function AuthorLine({ name, profession, lang, t, when, edited, specialist
   const label = PROFESSIONS[profession as keyof typeof PROFESSIONS]?.[lang] ?? profession;
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink text-sm font-bold text-[#9a4566]" aria-hidden>{name[0]?.toUpperCase()}</span>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink to-lavender-soft text-sm font-extrabold text-[#8a3d63] ring-2 ring-white shadow-[var(--shadow-soft)]" aria-hidden>{name[0]?.toUpperCase()}</span>
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
           <span className="truncate">{name}</span>
@@ -103,7 +103,7 @@ export function PostCard({ post, lang, t, detail, categories, canInteract = true
 
   const bodyText = post.body;
   return (
-    <article className={cn("card p-4 sm:p-5", post.type === "professional" && "ring-2 ring-sky", !live && "opacity-90")}>
+    <article className={cn("card ls-rise rounded-[1.75rem] p-4 transition-shadow hover:shadow-[var(--shadow-lift)] sm:p-5", post.type === "professional" && "ring-2 ring-sky", !live && "opacity-90")}>
       <header className="flex items-start justify-between gap-2">
         <AuthorLine name={post.authorName} profession={post.profession} specialistId={post.specialistId} founding={post.founding} lang={lang} t={t} when={post.when} edited={!!post.editedAt} />
         <div className="relative">

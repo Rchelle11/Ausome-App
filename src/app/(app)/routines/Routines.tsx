@@ -126,7 +126,7 @@ export function Routines({ childId, routines, logs, canEdit }: { childId: string
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         {routines.map((r) => (
-          <button key={r.id} onClick={() => setActiveId(r.id)} className={cn("rounded-full px-4 py-2 text-sm font-medium", r.id === activeId ? "bg-lavender text-white" : "bg-white")}>
+          <button key={r.id} onClick={() => setActiveId(r.id)} className={cn("rounded-full px-4 py-2 text-sm font-medium", r.id === activeId ? "bg-lavender-strong text-white" : "bg-white")}>
             {r.routine_type === "first_then" ? "➡️ " : ""}{r.name}
           </button>
         ))}

@@ -1,27 +1,47 @@
 @import "tailwindcss";
 
 @theme {
-  /* LittleSteps design tokens */
-  --color-lavender: #9278bd;          /* primary (accents, icons, borders, active nav) */
-  --color-lavender-strong: #7f65b5;   /* primary buttons — white text passes WCAG AA */
-  --color-lavender-dark: #6e559f;     /* links, hover, text on light lavender */
-  --color-lavender-soft: #f0ebf8;     /* light lavender */
-  --color-pink: #f8e9ef;              /* soft pink */
-  --color-sage: #e8f1e8;              /* sage */
-  --color-sky: #eaf1f8;               /* light blue */
-  --color-cream: #fffaf4;             /* page background */
-  --color-ink: #373343;               /* main text */
-  --color-muted: #75707f;             /* secondary text (spec #898494, darkened slightly for AA contrast on white) */
-  --color-line: #ece8f0;              /* borders */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 1.25rem;
-  --shadow-soft: 0 2px 12px -4px rgb(55 51 67 / 0.10);
-  --shadow-lift: 0 10px 28px -10px rgb(55 51 67 / 0.22);
+  /* LittleSteps design tokens: dreamy pastel, rounded, toy-like */
+  --color-lavender: #8874d6;          /* primary purple (accents, icons, active states) */
+  --color-lavender-light: #a99aef;    /* lavender */
+  --color-lavender-strong: #6e5ac4;   /* primary buttons — white text passes WCAG AA */
+  --color-lavender-dark: #5e4bb5;     /* links, hover, text on light lavender */
+  --color-lavender-soft: #f1edff;     /* light lavender */
+  --color-pink: #f9e5f0;              /* soft pink */
+  --color-sage: #e3f5ec;              /* mint green */
+  --color-sky: #e5f1ff;               /* baby blue */
+  --color-cream: #fff9f2;             /* cream */
+  --color-ink: #393448;               /* main text */
+  --color-muted: #75708a;             /* secondary text (spec #898598, darkened for AA contrast on white) */
+  --color-line: #ece8f6;              /* borders */
+  --font-sans: var(--font-nunito), ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 1.5rem;
+  --shadow-soft: 0 6px 22px -10px rgb(94 75 181 / 0.22), 0 1px 3px rgb(57 52 72 / 0.04);
+  --shadow-lift: 0 18px 36px -14px rgb(94 75 181 / 0.34);
   --ease-ui: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-body { background: var(--color-cream); color: var(--color-ink); }
+body { background: #faf8ff; color: var(--color-ink); }
+
+/* Soft glowing app background */
+/* A fixed layer (not background-attachment: fixed, which iOS ignores) */
+.app-glow { position: relative; isolation: isolate; }
+.app-glow::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 28rem at 0% 0%, rgb(169 154 239 / 0.22), transparent 70%),
+    radial-gradient(36rem 26rem at 100% 12%, rgb(249 229 240 / 0.9), transparent 70%),
+    radial-gradient(40rem 30rem at 85% 100%, rgb(229 241 255 / 0.9), transparent 70%),
+    radial-gradient(30rem 24rem at 10% 90%, rgb(227 245 236 / 0.8), transparent 70%),
+    #faf8ff;
+}
+/* The bold purple hero used on Home and the assistant */
+.hero-purple { background: radial-gradient(120% 140% at 100% 0%, #c4b8ff 0%, transparent 45%), linear-gradient(140deg, #9d8cec 0%, #8874d6 45%, #6e5ac4 100%); }
 
 /* Visible keyboard focus everywhere, never on mouse click */
 :where(a, button, summary, [role="button"], [role="tab"], [tabindex]):focus-visible {
@@ -30,7 +50,7 @@ body { background: var(--color-cream); color: var(--color-ink); }
   border-radius: 0.75rem;
 }
 
-@utility card { @apply rounded-[var(--radius-card)] border border-line/70 bg-white p-5 shadow-[var(--shadow-soft)]; }
+@utility card { @apply rounded-[var(--radius-card)] border border-white bg-white/95 p-5 shadow-[var(--shadow-soft)]; }
 /* Whole card is a link/button: lift on hover, press on tap */
 @utility card-interactive {
   @apply card cursor-pointer transition-[transform,box-shadow,background-color] duration-200 ease-[var(--ease-ui)]
@@ -42,19 +62,37 @@ body { background: var(--color-cream); color: var(--color-ink); }
     transition-[transform,box-shadow,background-color,color,border-color] duration-200 ease-[var(--ease-ui)]
     active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress;
 }
-@utility btn-primary { @apply btn bg-lavender-strong text-white shadow-sm hover:-translate-y-px hover:bg-lavender-dark hover:shadow-md; }
+@utility btn-primary { @apply btn bg-gradient-to-b from-[#7a66cf] to-[#6553be] text-white shadow-[0_6px_16px_-6px_rgb(94_75_181/0.6)] hover:-translate-y-px hover:from-[#6e5ac4] hover:to-[#5a48b3] hover:shadow-[0_10px_22px_-8px_rgb(94_75_181/0.65)]; }
 @utility btn-secondary { @apply btn border border-lavender bg-white text-lavender-dark hover:-translate-y-px hover:bg-lavender-soft hover:shadow-sm; }
-@utility btn-soft { @apply btn bg-lavender-soft text-lavender-dark hover:bg-[#e5dcf3]; }
+@utility btn-soft { @apply btn bg-lavender-soft text-lavender-dark hover:bg-[#e6e0ff]; }
 @utility btn-ghost { @apply btn text-ink hover:bg-lavender-soft; }
 @utility btn-danger { @apply btn bg-red-50 text-red-700 hover:bg-red-100; }
 @utility icon-btn { @apply btn h-11 w-11 min-h-0 px-0 text-ink hover:bg-lavender-soft; }
-@utility input { @apply w-full min-h-11 rounded-xl border border-line bg-white px-3.5 py-2 text-sm text-ink transition-colors placeholder:text-muted hover:border-[#d9d1e6] focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/30; }
+@utility input { @apply w-full min-h-11 rounded-2xl border border-line bg-white px-3.5 py-2 text-sm text-ink transition-colors placeholder:text-muted hover:border-[#d6cdf5] focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/30; }
 @utility label { @apply mb-1.5 block text-sm font-medium text-ink; }
-@utility chip { @apply inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-left text-xs text-ink transition-colors duration-200 hover:border-lavender hover:bg-lavender-soft active:scale-[0.98] disabled:opacity-50 aria-pressed:border-lavender aria-pressed:bg-lavender-soft aria-pressed:font-semibold aria-pressed:text-lavender-dark aria-[current=page]:border-lavender aria-[current=page]:bg-lavender aria-[current=page]:text-white; }
+@utility chip { @apply inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-left text-xs text-ink transition-colors duration-200 hover:border-lavender hover:bg-lavender-soft active:scale-[0.98] disabled:opacity-50 aria-pressed:border-lavender aria-pressed:bg-lavender-soft aria-pressed:font-semibold aria-pressed:text-lavender-dark aria-[current=page]:border-lavender aria-[current=page]:bg-lavender-strong aria-[current=page]:text-white; }
 @utility pill { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
-@utility h1 { @apply text-2xl font-bold tracking-tight text-ink md:text-3xl; }
-@utility h2 { @apply text-lg font-semibold text-ink; }
+@utility h1 { @apply text-2xl font-extrabold tracking-tight text-ink md:text-3xl; }
+@utility h2 { @apply text-lg font-bold text-ink; }
 @utility link { @apply font-medium text-lavender-dark underline-offset-2 hover:underline; }
+
+/* Mascot and micro-interaction animations (all disabled by reduced-motion below) */
+@keyframes ls-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes ls-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+@keyframes ls-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-16deg); } }
+@keyframes ls-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes ls-drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(8px); } }
+@keyframes ls-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes ls-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ls-pop { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+.ls-float { animation: ls-float 4.5s ease-in-out infinite; }
+.ls-blink { transform-box: fill-box; transform-origin: center; animation: ls-blink 5.5s infinite; }
+.ls-wave { transform-box: view-box; animation: ls-wave 1.8s ease-in-out infinite; }
+.ls-twinkle { transform-box: fill-box; transform-origin: center; animation: ls-twinkle 2.4s ease-in-out infinite; }
+.ls-drift { animation: ls-drift 7s ease-in-out infinite; }
+.ls-rise { animation: ls-rise 0.45s var(--ease-ui) both; }
+.ls-grow { transform-origin: left; animation: ls-grow 0.9s var(--ease-ui) both; }
+.ls-pop { animation: ls-pop 0.5s var(--ease-ui) both; }
 
 /* Respect reduced-motion: keep feedback (colour), drop movement */
 @media (prefers-reduced-motion: reduce) {

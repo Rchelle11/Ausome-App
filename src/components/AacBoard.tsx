@@ -91,7 +91,7 @@ export function AacBoard({ tiles, childId, canEdit }: { tiles: Tile[]; childId: 
 
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {["all", ...CATEGORIES].map((c) => (
-          <button key={c} onClick={() => setCat(c)} className={cn("whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium", cat === c ? "bg-lavender text-white" : "bg-white")}>
+          <button key={c} onClick={() => setCat(c)} className={cn("whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium", cat === c ? "bg-lavender-strong text-white" : "bg-white")}>
             {c === "all" ? (lang === "fil" ? "Lahat" : "All") : CAT_LABEL[c][lang === "fil" ? 1 : 0]}
           </button>
         ))}

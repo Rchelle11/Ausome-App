@@ -86,7 +86,7 @@ export function Composer({ lang, userId, categories, group, initialType = "post"
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${types.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={fil ? "Uri ng post" : "Post type"}>
         {types.map((x) => (
           <button key={x.v} type="button" role="radio" aria-checked={type === x.v} onClick={() => setType(x.v)}
-            className={cn("rounded-2xl p-3 text-left transition", type === x.v ? "bg-lavender text-white" : "bg-lavender-soft/60 hover:bg-lavender-soft")}>
+            className={cn("rounded-2xl p-3 text-left transition", type === x.v ? "bg-lavender-strong text-white" : "bg-lavender-soft/60 hover:bg-lavender-soft")}>
             <span className="block text-sm font-bold">{x.label}</span>
             <span className={cn("block text-xs", type === x.v ? "text-white/85" : "text-muted")}>{x.hint}</span>
           </button>

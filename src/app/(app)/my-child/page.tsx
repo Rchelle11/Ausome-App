@@ -5,6 +5,7 @@ import { ageFromBirthday } from "@/lib/utils";
 import { conditionLabel, INFO_STATUS } from "@/lib/conditions/text";
 import { ModuleCard, PageHeader } from "@/components/ui/server";
 import { Badge, EmptyState } from "@/components/ui";
+import { CategoryCards, StateLegend } from "@/components/development/CategoryCards";
 
 export const metadata = { title: "My Child" };
 
@@ -26,10 +27,17 @@ export default async function MyChildPage() {
     );
   }
 
-  const [photo, { data: conditions }] = await Promise.all([
+  const [photo, { data: conditions }, { data: ms }, { data: obs }] = await Promise.all([
     signedUrl(child.photo_path),
     supabase.from("child_diagnosis_profiles").select("condition,other_label,info_status").eq("child_id", child.id).order("created_at"),
+    supabase.from("developmental_milestones").select("category,status").eq("child_id", child.id),
+    supabase.from("milestone_observations").select("developmental_milestones(category)").eq("child_id", child.id).limit(1000),
   ]);
+  const obsByCategory: Record<string, number> = {};
+  for (const o of obs ?? []) {
+    const cat = (o.developmental_milestones as unknown as { category?: string } | null)?.category;
+    if (cat) obsByCategory[cat] = (obsByCategory[cat] ?? 0) + 1;
+  }
 
   const sections: { title: string; items: { href: string; title: string; description: string; icon: string; tone: string }[] }[] = [
     {
@@ -62,7 +70,7 @@ export default async function MyChildPage() {
 
   return (
     <div>
-      <PageHeader title={d.myChild} emoji="👶" subtitle={children.length > 1 ? (fil ? "Palitan ang bata sa itaas ng menu." : "Switch child from the top of the menu.") : undefined} />
+      <PageHeader title={fil ? "Tracker" : "Development tracker"} emoji="🌱" mascot="frog" subtitle={children.length > 1 ? (fil ? "Palitan ang bata sa itaas ng menu." : "Switch child from the top of the menu.") : undefined} />
       <Link href={`/children/${child.id}`} className="card-interactive mb-6 flex items-center gap-4 p-4">
         {photo
           // eslint-disable-next-line @next/next/no-img-element
@@ -82,6 +90,14 @@ export default async function MyChildPage() {
           </div>
         </div>
       </Link>
+      <section className="mb-6" aria-labelledby="areas">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <h2 id="areas" className="h2 whitespace-nowrap">{fil ? "Mga bahagi ng development" : "Development areas"}</h2>
+          <StateLegend />
+        </div>
+        <CategoryCards milestones={ms ?? []} observations={obsByCategory} />
+        <p className="mt-2 text-xs text-muted">{fil ? "Bilang lang ito ng mga itinala mo. Hindi ito score, screening o diagnosis." : "These only count what you recorded. They are not a score, screening or diagnosis."}</p>
+      </section>
       <div className="space-y-6">
         {sections.map((s) => (
           <section key={s.title}>

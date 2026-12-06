@@ -7,6 +7,7 @@ import { PostCard } from "@/components/community/PostCard";
 import { JoinForm } from "@/components/community/Forms";
 import { cn } from "@/lib/utils";
 import { PlusGate } from "@/components/billing/PlusGate";
+import { Mascot } from "@/components/mascots/Mascot";
 
 type Tab = "feed" | "questions" | "groups" | "professionals" | "saved" | "settings" | null;
 
@@ -21,19 +22,23 @@ export async function CommunityShell({ tab, children, action }: { tab: Tab; chil
   ];
   return (
     <div className="mx-auto max-w-3xl">
-      <header className="mb-4 rounded-[var(--radius-card)] bg-gradient-to-br from-lavender-soft via-white to-pink/70 p-5 shadow-[var(--shadow-soft)]">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="h1">🤝 {t.name}</h1>
-            <p className="mt-1 text-sm text-muted">{t.tagline}</p>
+      <header className="ls-rise relative mb-4 overflow-hidden rounded-[2rem] bg-gradient-to-br from-lavender-soft via-white to-pink p-5 shadow-[var(--shadow-soft)] sm:p-6">
+        <div className="pointer-events-none absolute -bottom-4 right-14 hidden items-end sm:flex" aria-hidden>
+          <Mascot kind="bunny" mood="wave" size={86} />
+          <Mascot kind="frog" mood="happy" size={70} className="-ml-4" />
+        </div>
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="sm:pr-40">
+            <h1 className="h1 flex items-center gap-2.5"><span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-xl shadow-[var(--shadow-soft)]" aria-hidden>🤝</span>{t.name}</h1>
+            <p className="mt-2 text-sm text-muted">{t.tagline}</p>
           </div>
           <Link href="/community/settings" className={cn("btn-ghost h-10 min-h-0 w-10 px-0", tab === "settings" && "bg-lavender-soft")} aria-label={t.settings}><Settings className="h-5 w-5" /></Link>
         </div>
         {member && (
-          <nav className="-mx-1 mt-4 flex gap-1 overflow-x-auto px-1 pb-1" aria-label={t.name}>
+          <nav className="relative -mx-1 mt-4 flex gap-1 overflow-x-auto px-1 pb-1" aria-label={t.name}>
             {tabs.map((x) => (
               <Link key={x.key} href={x.href} aria-current={tab === x.key ? "page" : undefined}
-                className={cn("whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition", tab === x.key ? "bg-lavender text-white shadow-sm" : "bg-white/80 text-ink hover:bg-white")}>
+                className={cn("min-h-10 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition active:scale-95", tab === x.key ? "bg-lavender-strong text-white shadow-sm" : "bg-white/80 text-ink hover:bg-white")}>
                 {x.label}
               </Link>
             ))}
@@ -56,8 +61,8 @@ export async function CommunityShell({ tab, children, action }: { tab: Tab; chil
 export function NewPostButtons({ fil, t, query = "" }: { fil: boolean; t: { newPost: string; askQuestion: string }; query?: string }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Link href={`/community/new${query}`} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-lavender px-4 text-sm font-bold text-white shadow-[var(--shadow-soft)] hover:bg-lavender-dark">💬 {t.newPost}</Link>
-      <Link href={`/community/new?type=question${query ? "&" + query.slice(1) : ""}`} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-lavender-dark shadow-[var(--shadow-soft)] hover:bg-lavender-soft" aria-label={fil ? "Magtanong sa komunidad" : "Ask the community"}>❓ {t.askQuestion}</Link>
+      <Link href={`/community/new${query}`} className="flex min-h-14 items-center justify-center gap-2 rounded-3xl bg-gradient-to-br from-[#7a66cf] to-[#6553be] px-4 text-sm font-extrabold text-white shadow-[0_8px_18px_-8px_rgb(94_75_181/0.6)] transition hover:-translate-y-0.5 active:scale-[0.98]">💬 {t.newPost}</Link>
+      <Link href={`/community/new?type=question${query ? "&" + query.slice(1) : ""}`} className="flex min-h-14 items-center justify-center gap-2 rounded-3xl bg-white px-4 text-sm font-extrabold text-lavender-dark shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:bg-lavender-soft active:scale-[0.98]" aria-label={fil ? "Magtanong sa komunidad" : "Ask the community"}>❓ {t.askQuestion}</Link>
     </div>
   );
 }

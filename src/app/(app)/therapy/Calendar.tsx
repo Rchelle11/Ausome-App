@@ -30,7 +30,7 @@ export function Calendar({ appointments }: { appointments: Appt[] }) {
           const k = `${year}-${month}-${i + 1}`;
           const has = byDay.get(k);
           return (
-            <button key={k} onClick={() => setSel(k)} className={cn("flex aspect-square flex-col items-center justify-center rounded-xl text-sm", sel === k ? "bg-lavender text-white" : k === today ? "bg-lavender-soft" : "hover:bg-cream")}>
+            <button key={k} onClick={() => setSel(k)} className={cn("flex aspect-square flex-col items-center justify-center rounded-xl text-sm", sel === k ? "bg-lavender-strong text-white" : k === today ? "bg-lavender-soft" : "hover:bg-cream")}>
               {i + 1}{has && <span className={cn("mt-0.5 h-1.5 w-1.5 rounded-full", sel === k ? "bg-white" : "bg-[#E89AB5]")} aria-label={`${has.length} appointment(s)`} />}
             </button>
           );

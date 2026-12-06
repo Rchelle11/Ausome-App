@@ -22,7 +22,7 @@ export default async function AssistantPage() {
   const resetsOn = credits.resets_on ? new Date(`${credits.resets_on}T00:00:00+08:00`).toLocaleDateString("en-PH", { month: "long", day: "numeric", timeZone: "Asia/Manila" }) : "the 1st of next month";
   return (
     <div>
-      <PageHeader title="AI Child Assistant" emoji="🤖" subtitle={`Ask questions about ${child.name}'s routines, activities and observations. Answers use the information you've recorded and LittleSteps' learning library.`} />
+      <PageHeader title="AI Assistant" emoji="💬" mascot={false} subtitle={`Ask questions about ${child.name}'s routines, activities and observations. Answers use the information you've recorded and LittleSteps' learning library.`} />
       <Chat childId={child.id} childName={child.name} conversations={(data ?? []) as Conversation[]} remaining={credits.remaining} limit={credits.allowance} resetsOn={resetsOn} plus={credits.plus} configured={Boolean(process.env.ANTHROPIC_API_KEY)} />
       <details className="card mt-4 p-4">
         <summary className="cursor-pointer text-sm font-semibold">AI Support Credits this month · {credits.used} used of {credits.allowance}</summary>

@@ -17,7 +17,7 @@ export function PhotoUploader({ childId, name, url, canEdit }: { childId: string
         <img src={url} alt={name} className="h-24 w-24 rounded-3xl object-cover shadow" />
       ) : <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-pink text-4xl font-bold text-[#9a4566]">{name[0]}</div>}
       {canEdit && (
-        <label className="absolute -bottom-1 -right-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-lavender text-white shadow" title="Change photo">
+        <label className="absolute -bottom-1 -right-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-lavender-strong text-white shadow" title="Change photo">
           {busy ? <Spinner /> : <Camera className="h-4 w-4" />}
           <span className="sr-only">Change profile photo</span>
           <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={async (e) => {

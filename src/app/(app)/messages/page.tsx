@@ -53,8 +53,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           <input name="q" defaultValue={q} className="input pl-9" placeholder={t("Search names and messages", "Maghanap ng pangalan at mensahe")} aria-label={t("Search messages", "Maghanap sa mensahe")} />
         </form>
         <div className="flex gap-1 rounded-full bg-white p-1 shadow-[var(--shadow-soft)]">
-          <Link href="/messages" className={cn("rounded-full px-3 py-2 text-sm", !archivedView && "bg-lavender text-white")}>{t("Inbox", "Inbox")}</Link>
-          <Link href="/messages?view=archived" className={cn("rounded-full px-3 py-2 text-sm", archivedView && "bg-lavender text-white")}>{t("Archived", "Naka-archive")}</Link>
+          <Link href="/messages" className={cn("rounded-full px-3 py-2 text-sm", !archivedView && "bg-lavender-strong text-white")}>{t("Inbox", "Inbox")}</Link>
+          <Link href="/messages?view=archived" className={cn("rounded-full px-3 py-2 text-sm", archivedView && "bg-lavender-strong text-white")}>{t("Archived", "Naka-archive")}</Link>
         </div>
       </div>
 
