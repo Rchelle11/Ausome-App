@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "./records";
+import { SCREEN_REASONS } from "@/lib/community/text";
 
 const id = z.string().uuid();
 
@@ -29,6 +30,12 @@ function friendly(message: string, fil: boolean): string {
     [/row-level security|Forbidden|permission denied/i, "You can't do this here. You may need to join Parent Circle or this group first, or your account may be paused.", "Hindi ito puwede rito. Baka kailangan mo munang sumali sa Parent Circle o sa grupong ito, o naka-pause ang account mo."],
     [/duplicate key/, "Already done.", "Nagawa na."],
   ];
+  const screened = /CHAT_SCREENED:(\w+)/.exec(message);
+  if (screened) {
+    const r = SCREEN_REASONS[screened[1]];
+    return fil ? `Hindi naipadala: ${r?.fil ?? "kailangang suriin ang mensahe"}. Paki-edit at subukang muli.`
+      : `Not sent: this message ${r?.en ?? "needs a closer look"}. Please edit it and try again.`;
+  }
   for (const [re, e, f] of m) if (re.test(message)) return fil ? f : e;
   return message;
 }
@@ -284,6 +291,43 @@ export async function leaveGroup(groupId: string): Promise<ActionResult> {
   const { error } = await c.supabase.from("community_group_members").delete().eq("group_id", groupId).eq("user_id", c.user.id);
   if (error) return { ok: false, error: friendly(error.message, c.fil) };
   done();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Group chat (every active group member is in it)
+// ---------------------------------------------------------------------------
+export async function sendGroupMessage(groupId: string, body: string): Promise<ActionResult<{ id: string; created_at: string }>> {
+  const c = await ctx(); if (!c) return NOT_SIGNED_IN;
+  const text = body.trim();
+  if (!id.safeParse(groupId).success || text.length < 1 || text.length > 2000) return { ok: false, error: c.fil ? "Sumulat ng mensahe (hanggang 2000 titik)." : "Write a message (up to 2000 characters)." };
+  if (await needsPlus(c)) return PLUS(c.fil);
+  const { data, error } = await c.supabase.from("community_group_messages").insert({ group_id: groupId, author_id: c.user.id, body: text }).select("id,created_at").single();
+  if (error) return { ok: false, error: friendly(error.message, c.fil) };
+  return { ok: true, data };
+}
+
+export async function deleteGroupMessage(messageId: string): Promise<ActionResult> {
+  const c = await ctx(); if (!c) return NOT_SIGNED_IN;
+  if (!id.safeParse(messageId).success) return { ok: false, error: "Invalid input" };
+  const { error } = await c.supabase.rpc("community_delete_group_message", { p_message: messageId });
+  if (error) return { ok: false, error: friendly(error.message, c.fil) };
+  return { ok: true };
+}
+
+export async function removeGroupMessage(messageId: string, reason: string): Promise<ActionResult> {
+  const c = await ctx(); if (!c) return NOT_SIGNED_IN;
+  if (!id.safeParse(messageId).success) return { ok: false, error: "Invalid input" };
+  const { error } = await c.supabase.rpc("community_remove_group_message", { p_message: messageId, p_reason: reason.trim().slice(0, 500) });
+  if (error) return { ok: false, error: friendly(error.message, c.fil) };
+  return { ok: true };
+}
+
+export async function markGroupRead(groupId: string): Promise<ActionResult> {
+  const c = await ctx(); if (!c) return NOT_SIGNED_IN;
+  if (!id.safeParse(groupId).success) return { ok: false, error: "Invalid input" };
+  const { error } = await c.supabase.rpc("community_mark_group_read", { p_group: groupId });
+  if (error) return { ok: false, error: friendly(error.message, c.fil) };
   return { ok: true };
 }
 

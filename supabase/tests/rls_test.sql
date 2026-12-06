@@ -298,6 +298,46 @@ select pg_temp.assert((select count(*) from public.community_reports) = 1, 'repo
 select pg_temp.assert((select count(*) from public.community_moderation_actions) = 0, 'members cannot read the moderation log');
 do $$ begin perform public.community_moderate('post', '66666666-0000-0000-0000-000000000001', 'remove', 'x'); raise exception 'expected forbidden';
 exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - members cannot moderate'; end $$;
+
+-- Group chat: everyone who joins a group is in its chat
+select pg_temp.assert((select count(*) from public.community_group_messages) = 0, 'group chat hidden from non-members of the group');
+do $$ begin
+  insert into public.community_group_messages (group_id, author_id, body) select id, '00000000-0000-0000-0000-00000000000b', 'hi' from public.community_groups where slug = 'autism-parents';
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - cannot chat in a group you have not joined'; end $$;
+insert into public.community_group_members (group_id, user_id) select id, '00000000-0000-0000-0000-00000000000b' from public.community_groups where slug = 'autism-parents';
+select pg_temp.assert((select count(*) from public.community_group_messages where kind = 'joined') = 2, 'joining adds you to the chat with a joined notice');
+insert into public.community_group_messages (id, group_id, author_id, kind, status, body)
+  select '88888888-0000-0000-0000-000000000001', id, '00000000-0000-0000-0000-00000000000a', 'joined', 'removed', ' Hello everyone! ' from public.community_groups where slug = 'autism-parents';
+select pg_temp.assert((select author_id = '00000000-0000-0000-0000-00000000000b' and kind = 'text' and status = 'published' and body = 'Hello everyone!'
+  from public.community_group_messages where id = '88888888-0000-0000-0000-000000000001'), 'chat author, kind and status forced');
+do $$ begin
+  insert into public.community_group_messages (group_id, author_id, body) select id, '00000000-0000-0000-0000-00000000000b', 'Call me 0917 123 4567' from public.community_groups where slug = 'autism-parents';
+  raise exception 'expected screen';
+exception when others then if sqlerrm <> 'CHAT_SCREENED:personal_info' then raise; end if; raise notice 'ok - risky chat message not sent'; end $$;
+-- Parent A sees B's message and an unread count; reading clears it
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert(exists (select 1 from public.community_group_messages where id = '88888888-0000-0000-0000-000000000001'), 'group members read the chat');
+select pg_temp.assert((select sum(unread) from public.community_group_chat_unread()) = 1, 'unread chat count');
+select public.community_mark_group_read((select id from public.community_groups where slug = 'autism-parents'));
+select pg_temp.assert((select sum(unread) from public.community_group_chat_unread()) = 0, 'reading the chat clears unread');
+update public.community_group_messages set body = 'edited' where id = '88888888-0000-0000-0000-000000000001';
+select pg_temp.assert((select body from public.community_group_messages where id = '88888888-0000-0000-0000-000000000001') = 'Hello everyone!', 'cannot edit another member''s chat message');
+do $$ begin perform public.community_delete_group_message('88888888-0000-0000-0000-000000000001'); raise exception 'expected forbidden';
+exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - cannot delete another member''s chat message'; end $$;
+do $$ begin perform public.community_remove_group_message('88888888-0000-0000-0000-000000000001', 'x'); raise exception 'expected forbidden';
+exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - members cannot remove chat messages'; end $$;
+-- B deletes own message, then leaves and loses access
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select public.community_delete_group_message('88888888-0000-0000-0000-000000000001');
+select pg_temp.assert((select deleted_at is not null and body = 'Message deleted' from public.community_group_messages where id = '88888888-0000-0000-0000-000000000001'), 'author deletes own chat message');
+delete from public.community_group_members where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.assert((select count(*) from public.community_group_messages) = 0, 'leaving the group removes chat access');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select pg_temp.assert((select count(*) from public.community_group_messages where kind = 'left') = 1, 'leaving posts a left notice');
+select public.community_remove_group_message((select id from public.community_group_messages where kind = 'joined' limit 1), 'test');
+select pg_temp.assert((select count(*) from public.community_moderation_actions where action = 'remove_group_message') = 1, 'staff remove chat messages with a log entry');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 -- Messaging tables are all protected by RLS, and private child data stays private
 select pg_temp.assert(not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname ~ 'message|conversation' and not c.relrowsecurity), 'messaging tables have RLS');
 select pg_temp.assert((select count(*) from public.child_profiles) = 0, 'community membership grants no child data');
@@ -363,7 +403,7 @@ select pg_temp.assert((select count(*) from public.community_reports where post_
 select public.community_moderate('post', '66666666-0000-0000-0000-000000000002', 'remove', 'Dangerous treatment');
 select public.community_moderate('comment', '77777777-0000-0000-0000-000000000002', 'remove', 'Diagnosis');
 select public.community_suspend('00000000-0000-0000-0000-00000000000b', 7, 'Repeated diagnosis comments');
-select pg_temp.assert((select count(*) from public.community_moderation_actions) = 5, 'every moderation decision is logged');
+select pg_temp.assert((select count(*) from public.community_moderation_actions where action <> 'remove_group_message') = 5, 'every moderation decision is logged');
 
 -- Verified professional can now publish; removed and suspended content rules hold
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e', 'pro.e@example.com');

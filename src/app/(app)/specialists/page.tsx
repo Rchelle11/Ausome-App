@@ -10,18 +10,24 @@ import { NoListings, SpecialistCard, SpecialistShell } from "./_ui";
 
 export const metadata = { title: "Find a Specialist" };
 
-export default async function SpecialistsHome() {
+const LIST_SIZE = 12;
+
+export default async function SpecialistsHome({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+  const { type: rawType } = await searchParams;
   const { supabase, profile, user } = await getSession();
   if (!(await getPlan()).plus) return <PlusGate lang={profile.language} feature={profile.language === "fil" ? "Kasama sa Plus ang Find a Specialist: mga beripikadong propesyonal, kredensyal, clinic, booking at mensahe." : "Find a Specialist is part of Plus: verified professionals, credentials, clinics, booking and messaging."} />;
   const lang = profile.language;
   const fil = lang === "fil";
   const categories = await getCategories();
-  const [{ data: recent }, { count: listed }, { data: mine }] = await Promise.all([
-    supabase.rpc("specialist_search", { p_limit: 4 }),
-    supabase.from("specialists").select("id", { count: "exact", head: true }),
+  const type = categories.find((c) => c.slug === rawType)?.slug ?? null;
+  const [{ data: recent }, { data: mine }] = await Promise.all([
+    supabase.rpc("specialist_search", { p_category: type, p_limit: LIST_SIZE }),
     supabase.from("specialists").select("id").eq("user_id", user.id).maybeSingle(),
   ]);
-  const cards = await loadCards(((recent ?? []) as { specialist_id: string }[]).map((r) => r.specialist_id));
+  const rows = (recent ?? []) as { specialist_id: string; total: number }[];
+  const total = Number(rows[0]?.total ?? 0);
+  const cards = await loadCards(rows.map((r) => r.specialist_id));
+  const seeAll = type ? `/specialists/search?category=${type}` : "/specialists/search";
 
   return (
     <SpecialistShell lang={lang} tab="directory">
@@ -38,6 +44,26 @@ export default async function SpecialistsHome() {
         </select>
         <button className="btn-primary">{fil ? "Maghanap" : "Search"}</button>
       </form>
+
+      <section id="doctors" className="mb-6 scroll-mt-24" aria-labelledby="list-h">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="list-h" className="h2">{fil ? "Mga doctor at propesyonal" : "Doctors and professionals"}</h2>
+            <p className="text-sm text-muted">{fil ? "Beripikado ang licence ng lahat ng nakalista. I-tap ang profile para makita ang detalye at mag-book." : "Every listing has a checked licence. Tap a profile to see details and book."}</p>
+          </div>
+          {total > cards.length && <Link href={seeAll} className="link text-sm">{fil ? `Tingnan lahat (${total})` : `See all (${total})`} →</Link>}
+        </div>
+        <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={fil ? "Uri ng propesyonal" : "Type of professional"}>
+          <Link href="/specialists#doctors" scroll={false} aria-current={!type ? "page" : undefined} className="chip min-h-10 shrink-0 px-4 text-sm">{fil ? "Lahat" : "All"}</Link>
+          {categories.map((c) => (
+            <Link key={c.id} href={`/specialists?type=${c.slug}#doctors`} scroll={false} aria-current={type === c.slug ? "page" : undefined}
+              className="chip min-h-10 shrink-0 whitespace-nowrap px-4 text-sm">{c.emoji} {fil ? c.name_fil : c.name_en}</Link>
+          ))}
+        </div>
+        {cards.length
+          ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{cards.map((s) => <SpecialistCard key={s.id} s={s} lang={lang} />)}</div>
+          : <NoListings lang={lang} filtered={!!type} />}
+      </section>
 
       <section className="mb-6" aria-labelledby="concern-h">
         <h2 id="concern-h" className="h2 mb-2">{fil ? "Ano ang kailangan ninyo?" : "What do you need help with?"}</h2>
@@ -64,14 +90,6 @@ export default async function SpecialistsHome() {
               badge={c.autism_role === "diagnosis" ? <Badge tone="lavender">{fil ? "Nagdi-diagnose" : "Diagnoses"}</Badge> : undefined} />
           ))}
         </div>
-      </section>
-
-      <section className="mb-6" aria-labelledby="list-h">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 id="list-h" className="h2">{fil ? "Mga beripikadong propesyonal" : "Verified professionals"}</h2>
-          {(listed ?? 0) > 0 && <Link href="/specialists/search" className="link text-sm">{fil ? "Tingnan lahat" : "See all"} →</Link>}
-        </div>
-        {cards.length ? <div className="grid gap-3 md:grid-cols-2">{cards.map((s) => <SpecialistCard key={s.id} s={s} lang={lang} />)}</div> : <NoListings lang={lang} />}
       </section>
 
       <div className="grid gap-3 sm:grid-cols-2">
