@@ -6,12 +6,13 @@ import type { Lang } from "@/lib/i18n";
 import { getOpenSlots, updateBooking, type BookingAction, type Slot } from "@/lib/actions/booking";
 import { BOOKING_STATUS, CONCERNS, peso, phDateKey, phTime, SERVICES } from "@/lib/specialists/text";
 import { Badge, Button, Modal, Spinner, useToast } from "@/components/ui";
+import { MessageButton } from "@/components/messages/MessageButton";
 import { cn } from "@/lib/utils";
 
 export type BookingRow = {
   id: string; status: string; mode: string; starts_at: string; ends_at: string; service: string | null; child_label: string; child_age_months: number | null;
   concerns: string[]; reason: string; proposed_starts_at: string | null; professional_message: string | null; parent_message: string | null;
-  fee_quoted: number | null; specialist_id: string; specialist_name?: string; clinic_name?: string | null; referral_name?: string | null;
+  fee_quoted: number | null; specialist_id: string; parent_id?: string; specialist_name?: string; clinic_name?: string | null; referral_name?: string | null;
 };
 
 export function BookingCard({ lang, row, role }: { lang: Lang; row: BookingRow; role: "parent" | "professional" }) {
@@ -46,7 +47,10 @@ export function BookingCard({ lang, row, role }: { lang: Lang; row: BookingRow; 
       )}
       {row.professional_message && <p className="mt-2 text-sm"><span className="text-muted">{role === "parent" ? t("Professional", "Propesyonal") : t("You", "Ikaw")}: </span>{row.professional_message}</p>}
       {row.parent_message && <p className="mt-1 text-sm"><span className="text-muted">{role === "parent" ? t("You", "Ikaw") : t("Parent", "Magulang")}: </span>{row.parent_message}</p>}
-      <div className="mt-3"><Actions lang={lang} row={row} role={role} past={past} /></div>
+      <div className="mt-3 flex flex-wrap items-start gap-2">
+        <Actions lang={lang} row={row} role={role} past={past} />
+        {(role === "parent" || row.parent_id) && <MessageButton lang={lang} variant="ghost" specialistId={row.specialist_id} parentId={role === "professional" ? row.parent_id : undefined} bookingId={row.id} />}
+      </div>
     </div>
   );
 }

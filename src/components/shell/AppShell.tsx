@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Briefcase, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Shield, X } from "lucide-react";
-import { HELP_NAV, NAV_GROUPS, PRIMARY_NAV, type NavItem } from "./nav";
+import { HELP_NAV, INBOX_NAV, NAV_GROUPS, PRIMARY_NAV, type NavItem } from "./nav";
 import { Icon } from "./Icon";
 import { getDict, type Lang } from "@/lib/i18n";
 import { selectChild } from "@/lib/actions/records";
@@ -66,9 +66,16 @@ function ChildSwitcher({ items, activeId, compact }: { items: ChildLite[]; activ
   );
 }
 
-export function AppShell({ children, lang, items, activeId, isAdmin, isPro = false, displayName }: {
-  children: ReactNode; lang: Lang; items: ChildLite[]; activeId: string | null; isAdmin: boolean; isPro?: boolean; displayName: string;
+function CountBadge({ n, className }: { n: number; className?: string }) {
+  if (!n) return null;
+  return <span className={cn("min-w-5 rounded-full bg-[#c2410c] px-1.5 text-center text-[10px] font-bold leading-5 text-white", className)} aria-hidden>{n > 9 ? "9+" : n}</span>;
+}
+
+export function AppShell({ children, lang, items, activeId, isAdmin, isPro = false, unread = { messages: 0, notifications: 0 }, displayName }: {
+  children: ReactNode; lang: Lang; items: ChildLite[]; activeId: string | null; isAdmin: boolean; isPro?: boolean;
+  unread?: { messages: number; notifications: number }; displayName: string;
 }) {
+  const countFor = (href: string) => (href === "/messages" ? unread.messages : href === "/notifications" ? unread.notifications : 0);
   const d = getDict(lang);
   const path = usePathname();
   const [more, setMore] = useState(false);
@@ -89,7 +96,9 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
         active ? "bg-lavender text-white shadow-sm"
           : n.highlight ? "bg-lavender-soft font-semibold text-lavender-dark hover:bg-[#e5dcf3]"
           : "text-ink hover:bg-lavender-soft")}>
-      <Icon name={n.icon} className="h-[18px] w-[18px] shrink-0" /><span className={cn(collapsed && "sr-only")}>{d[n.key]}</span>
+      <span className="relative shrink-0"><Icon name={n.icon} className="h-[18px] w-[18px]" />{collapsed && <CountBadge n={countFor(n.href)} className="absolute -right-2.5 -top-2" />}</span>
+      <span className={cn("flex-1", collapsed && "sr-only")}>{d[n.key]}{countFor(n.href) > 0 && <span className="sr-only"> ({countFor(n.href)})</span>}</span>
+      {!collapsed && <CountBadge n={countFor(n.href)} />}
     </Link>
   );
 
@@ -116,7 +125,10 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
           <div className="space-y-0.5">
             {PRIMARY_NAV.map((n) => sideLink(n, isHubActive(n)))}
           </div>
-          <div>{sideLink(HELP_NAV, isActive(HELP_NAV.href))}</div>
+          <div className="space-y-0.5">
+            {sideLink(HELP_NAV, isActive(HELP_NAV.href))}
+            {INBOX_NAV.map((n) => sideLink(n, isActive(n.href)))}
+          </div>
           <div>
             {collapsed ? <hr className="mx-2 mb-2 border-line" /> : (
               <button type="button" onClick={toggleMore} aria-expanded={moreOpen}
@@ -127,7 +139,7 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
             {(moreOpen || collapsed) && (
               <div className="mt-1 space-y-3">
                 {NAV_GROUPS.map((g, gi) => {
-                  const items = g.items.filter((n) => n.href !== HELP_NAV.href);
+                  const items = g.items.filter((n) => n.href !== HELP_NAV.href && !INBOX_NAV.some((x) => x.href === n.href));
                   return (
                     <div key={gi}>
                       {groupTitle(g) && !collapsed && <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wide text-muted/80">{groupTitle(g)}</p>}
@@ -156,6 +168,12 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-cream/90 px-3 py-2 backdrop-blur lg:hidden">
         <Logo className="shrink-0 [&>span:last-child]:hidden sm:[&>span:last-child]:inline" />
         <div className="min-w-0 flex-1"><ChildSwitcher items={items} activeId={activeId} compact /></div>
+        {INBOX_NAV.map((n) => (
+          <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined} aria-label={`${d[n.key]}${countFor(n.href) ? ` (${countFor(n.href)})` : ""}`}
+            className={cn("relative flex h-11 w-10 shrink-0 items-center justify-center rounded-full", isActive(n.href) ? "bg-lavender-soft text-lavender-dark" : "text-ink")}>
+            <Icon name={n.icon} className="h-5 w-5" /><CountBadge n={countFor(n.href)} className="absolute right-0 top-1" />
+          </Link>
+        ))}
         <Link href={HELP_NAV.href} aria-current={isActive(HELP_NAV.href) ? "page" : undefined}
           className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-lavender-strong px-3 text-sm font-bold text-white shadow-sm active:scale-95">
           <Icon name={HELP_NAV.icon} className="h-4 w-4" />{d.helpShort}

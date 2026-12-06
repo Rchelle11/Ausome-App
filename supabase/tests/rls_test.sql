@@ -265,8 +265,8 @@ select pg_temp.assert((select count(*) from public.community_reports) = 1, 'repo
 select pg_temp.assert((select count(*) from public.community_moderation_actions) = 0, 'members cannot read the moderation log');
 do $$ begin perform public.community_moderate('post', '66666666-0000-0000-0000-000000000001', 'remove', 'x'); raise exception 'expected forbidden';
 exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - members cannot moderate'; end $$;
--- No direct messaging exists, and private child data stays private
-select pg_temp.assert(not exists (select 1 from information_schema.tables where table_schema = 'public' and table_name ~ 'message'), 'no direct messaging tables');
+-- Messaging tables are all protected by RLS, and private child data stays private
+select pg_temp.assert(not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname ~ 'message|conversation' and not c.relrowsecurity), 'messaging tables have RLS');
 select pg_temp.assert((select count(*) from public.child_profiles) = 0, 'community membership grants no child data');
 
 -- Blocking hides content both ways and stops replies
@@ -682,6 +682,75 @@ select pg_temp.assert((select count(*) from public.specialist_open_slots('aaaaaa
 select public.booking_update((select id from bk), 'cancel', 'Child is sick');
 select pg_temp.assert((select a.status from public.appointments a join public.appointment_bookings b on b.appointment_id = a.id where b.id = (select id from bk)) = 'cancelled',
   'cancelling updates the calendar');
+
+-- Messages: participants only, relationship required, reports and blocks
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+do $$ begin
+  perform public.open_conversation('aaaaaaaa-0000-0000-0000-000000000001');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'NO_RELATIONSHIP' then raise; end if;
+  raise notice 'ok - parents can message only professionals they booked or shared with';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+create temp table cv as select public.open_conversation('aaaaaaaa-0000-0000-0000-000000000001', null, (select id from bk)) as id;
+grant select on cv to authenticated;
+select pg_temp.assert(public.open_conversation('aaaaaaaa-0000-0000-0000-000000000001') = (select id from cv), 'one conversation per parent and professional');
+select public.send_message((select id from cv), 'Hello doctor, a question about the visit.');
+do $$ begin
+  insert into public.messages (conversation_id, sender_id, body) values ((select id from cv), '00000000-0000-0000-0000-00000000000a', 'direct');
+  raise exception 'expected error';
+exception when insufficient_privilege then raise notice 'ok - messages cannot be inserted directly';
+end $$;
+do $$ begin
+  perform public.send_message((select id from cv), 'x', null, '00000000-0000-0000-0000-000000000000/evil.pdf', 'evil.pdf', 'application/pdf', 10);
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'INVALID_ATTACHMENT' then raise; end if;
+  raise notice 'ok - attachments must live in the conversation folder';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.messages) = 0 and (select count(*) from public.conversations) = 0, 'non-participants cannot read conversations');
+do $$ begin
+  perform public.send_message((select id from cv), 'intruder');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'Forbidden' then raise; end if;
+  raise notice 'ok - non-participants cannot send';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+select pg_temp.assert((select unread from public.my_unread_messages() where conversation_id = (select id from cv)) = 1, 'unread count for the professional');
+select pg_temp.assert((select count(*) from public.notifications where kind = 'message' and read_at is null) = 1, 'message notification created');
+select public.send_message((select id from cv), 'Second ping 1');
+select public.mark_conversation_read((select id from cv));
+select pg_temp.assert(coalesce((select unread from public.my_unread_messages() where conversation_id = (select id from cv)), 0) = 0, 'reading clears unread');
+select pg_temp.assert((select count(*) from public.notifications where kind = 'message' and read_at is null) = 0, 'reading clears the message notification');
+select public.report_message((select id from public.messages where body like 'Hello doctor%'), 'spam', 'test');
+select public.block_messages('00000000-0000-0000-0000-00000000000a', true);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+do $$ begin
+  perform public.send_message((select id from cv), 'after block');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'BLOCKED' then raise; end if;
+  raise notice 'ok - blocked users cannot send messages';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select pg_temp.assert((select count(*) from public.messages) = 0, 'admins cannot browse conversations');
+do $$ begin
+  perform public.admin_review_message_report((select id from public.message_reports limit 1), 'short');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'REASON_REQUIRED' then raise; end if;
+  raise notice 'ok - admin needs a written reason to view a reported message';
+end $$;
+select pg_temp.assert((public.admin_review_message_report((select id from public.message_reports limit 1), 'Reviewing a spam report') -> 'message' ->> 'body') like 'Hello doctor%',
+  'admin sees the reported message through the review function');
+select pg_temp.assert((select count(*) from public.audit_logs where action = 'admin_view' and table_name = 'messages') = 1, 'admin message views are audited');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+insert into public.notification_preferences (user_id, appointments) values ('00000000-0000-0000-0000-00000000000a', false);
+insert into public.notifications (user_id, kind, title) values ('00000000-0000-0000-0000-00000000000a', 'appointment', 'muted');
+select pg_temp.assert((select count(*) from public.notifications where title = 'muted') = 0, 'notification preferences are respected');
 
 select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
 -- Storage: credential documents are private to the professional and admins

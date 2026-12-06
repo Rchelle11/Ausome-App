@@ -48,7 +48,7 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
     supabase.from("specialist_booking_settings").select("*").eq("specialist_id", sp.id).maybeSingle(),
     supabase.from("specialist_breaks").select("id,weekday,start_time,end_time,label").eq("specialist_id", sp.id).order("weekday", { nullsFirst: true }).order("start_time"),
     supabase.from("specialist_blocked_dates").select("id,blocked_on,reason").eq("specialist_id", sp.id).gte("blocked_on", new Date(Date.now() - 86400000).toISOString().slice(0, 10)).order("blocked_on"),
-    supabase.from("appointment_bookings").select("id,status,mode,starts_at,ends_at,service,child_label,child_age_months,concerns,reason,proposed_starts_at,professional_message,parent_message,fee_quoted,specialist_id,clinic:specialist_clinics(name),referral:uploaded_documents(file_name)")
+    supabase.from("appointment_bookings").select("id,status,mode,starts_at,ends_at,service,child_label,child_age_months,concerns,reason,proposed_starts_at,professional_message,parent_message,fee_quoted,specialist_id,parent_id,clinic:specialist_clinics(name),referral:uploaded_documents(file_name)")
       .eq("specialist_id", sp.id).gte("starts_at", new Date(Date.now() - 30 * 86400000).toISOString()).order("starts_at").limit(200),
   ]);
   const bookingRows: BookingRow[] = (bookingData ?? []).map((b) => ({

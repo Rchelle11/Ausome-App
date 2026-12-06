@@ -19,6 +19,12 @@ export const PRIMARY_NAV: NavItem[] = [
 /** Help in a hard moment stays one tap away on every screen. */
 export const HELP_NAV: NavItem = { href: "/help-now", key: "helpNow", icon: "Compass", highlight: true };
 
+/** Messages and notifications: in the sidebar under Help and as icons in the phone top bar. */
+export const INBOX_NAV: NavItem[] = [
+  { href: "/messages", key: "messages", icon: "MessageCircle" },
+  { href: "/notifications", key: "notifications", icon: "Bell" },
+];
+
 /** Everything else, grouped by what a parent needs. Shown under "More". */
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -62,6 +68,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: "groupAccount",
     items: [
+      { href: "/messages", key: "messages", icon: "MessageCircle" },
+      { href: "/notifications", key: "notifications", icon: "Bell" },
       { href: "/children", key: "children", icon: "Baby" },
       { href: "/settings", key: "settings", icon: "Settings" },
     ],

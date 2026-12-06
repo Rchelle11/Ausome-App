@@ -8,7 +8,8 @@ import { z } from "zod";
 import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { leaveSharedChild, updateProfile } from "@/lib/actions/settings";
-import { ConfirmButton, useToast } from "@/components/ui";
+import { Button, ConfirmButton, useToast } from "@/components/ui";
+import { saveNotificationPreferences } from "@/lib/actions/messages";
 import type { ParentProfile } from "@/lib/session";
 
 const profileSchema = z.object({
@@ -75,5 +76,55 @@ export function SignOutButton() {
     <button className="btn-soft" disabled={busy} onClick={async () => { setBusy(true); await createClient().auth.signOut(); window.location.href = "/login"; }}>
       <LogOut className="h-4 w-4" />Sign out
     </button>
+  );
+}
+
+export type NotifPrefs = {
+  messages: boolean; appointments: boolean; community: boolean; subscription: boolean; verification: boolean; reminders: boolean;
+  email_enabled: boolean; email_messages: boolean; email_appointments: boolean;
+};
+const PREF_ROWS: { key: keyof NotifPrefs; label: string; hint: string }[] = [
+  { key: "messages", label: "Messages", hint: "New messages from professionals or parents" },
+  { key: "appointments", label: "Appointments", hint: "Booking replies, confirmations and changes" },
+  { key: "community", label: "Parent Circle", hint: "Replies and activity in groups you joined" },
+  { key: "subscription", label: "Subscription", hint: "Renewals, payments and plan changes" },
+  { key: "verification", label: "Verification", hint: "Updates on professional verification" },
+  { key: "reminders", label: "Reminders", hint: "Routine and appointment reminders you set" },
+];
+
+export function NotificationPrefsForm({ initial }: { initial: NotifPrefs }) {
+  const [v, setV] = useState<NotifPrefs>(initial);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const toggle = (k: keyof NotifPrefs) => setV((c) => ({ ...c, [k]: !c[k] }));
+  return (
+    <form className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault(); setBusy(true);
+      const r = await saveNotificationPreferences(v); setBusy(false);
+      if (!r.ok) toast(r.error, "error"); else toast("Notification settings saved");
+    }}>
+      <fieldset className="space-y-1">
+        <legend className="label">In-app notifications</legend>
+        {PREF_ROWS.map((r) => (
+          <label key={r.key} className="flex min-h-11 items-center gap-3 rounded-xl px-2 py-1 hover:bg-lavender-soft/40">
+            <input type="checkbox" checked={v[r.key]} onChange={() => toggle(r.key)} className="h-5 w-5 accent-[var(--color-lavender-strong)]" />
+            <span><span className="block text-sm font-medium">{r.label}</span><span className="block text-xs text-muted">{r.hint}</span></span>
+          </label>
+        ))}
+        <p className="px-2 text-xs text-muted">Safety and account notices are always shown.</p>
+      </fieldset>
+      <fieldset className="space-y-1">
+        <legend className="label">Email (optional)</legend>
+        <label className="flex min-h-11 items-center gap-3 px-2"><input type="checkbox" checked={v.email_enabled} onChange={() => toggle("email_enabled")} className="h-5 w-5 accent-[var(--color-lavender-strong)]" /><span className="text-sm font-medium">Also send me emails</span></label>
+        {v.email_enabled && (
+          <div className="ml-8 space-y-1">
+            <label className="flex min-h-10 items-center gap-3"><input type="checkbox" checked={v.email_messages} onChange={() => toggle("email_messages")} className="h-4 w-4 accent-[var(--color-lavender-strong)]" /><span className="text-sm">New messages</span></label>
+            <label className="flex min-h-10 items-center gap-3"><input type="checkbox" checked={v.email_appointments} onChange={() => toggle("email_appointments")} className="h-4 w-4 accent-[var(--color-lavender-strong)]" /><span className="text-sm">Appointment updates</span></label>
+          </div>
+        )}
+        <p className="px-2 text-xs text-muted">Email delivery isn&apos;t switched on for LittleSteps yet. Your choice is saved and will be used once it is.</p>
+      </fieldset>
+      <Button type="submit" loading={busy}>Save notification settings</Button>
+    </form>
   );
 }

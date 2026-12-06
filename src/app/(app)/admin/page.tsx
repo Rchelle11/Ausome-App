@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { UserRow, ContentManager, ActivityManager, type ContentRow, type ActivityRow } from "./AdminClient";
 import { CredentialReview, DetailVerify, ExpiryCheckButton, GuideReviewForm, ListingReview, OpenCredentialDoc } from "./SpecialistAdmin";
 import { CREDENTIAL_TYPES, feeRange, PAYMENTS, regionName, SERVICES, VERIFY_STATUS, WEEKDAYS } from "@/lib/specialists/text";
+import { MessageReports } from "./MessageReports";
 import { DismissReportButton, JoinRequestButtons, ModerationQueue, RevokeButton, UnsuspendButton, VerificationQueue, type QueueItem, type VerificationItem } from "./CommunityAdmin";
 
 export const metadata = { title: "Admin" };
@@ -18,6 +19,7 @@ const TABS = [
   { value: "activities", label: "Activity library", admin: false },
   { value: "community", label: "Parent Circle", admin: false },
   { value: "specialists", label: "Specialists", admin: true },
+  { value: "messages", label: "Reported messages", admin: true },
   { value: "guide", label: "Development guide", admin: false },
   { value: "users", label: "Users & plans", admin: true },
   { value: "audit", label: "Audit log", admin: true },
@@ -272,6 +274,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </section>
       </div>
     );
+  } else if (tab === "messages") {
+    const { data: reports } = await supabase.from("message_reports").select("id,reason,details,status,created_at,admin_note,reviewed_at").order("created_at", { ascending: false }).limit(200);
+    body = <MessageReports rows={reports ?? []} />;
   } else if (tab === "audit") {
     const { data } = await supabase.from("audit_logs").select("id,actor_id,action,table_name,record_id,child_id,details,created_at").order("created_at", { ascending: false }).limit(200);
     const actorIds = [...new Set((data ?? []).map((r) => r.actor_id).filter(Boolean))];
