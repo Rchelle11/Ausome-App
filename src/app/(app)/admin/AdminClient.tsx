@@ -7,6 +7,7 @@ import { Badge, ConfirmButton, EmptyState, Modal, useToast } from "@/components/
 import { deleteContent, deleteGlobalActivity, saveContent, saveGlobalActivity, setUser, submitReview, type ActivityInput, type ContentInput } from "@/lib/actions/admin";
 import { adminDeleteUser, adminInviteUser } from "@/lib/actions/platform";
 import { formatDate, formatDateTime, humanize } from "@/lib/utils";
+import { ROLE_LABEL } from "@/lib/roles";
 
 type Review = { id: string; content_id: string | null; activity_id: string | null; reviewer_name: string; reviewer_credentials: string | null; decision: string; comments: string | null; content_version: number | null; created_at: string };
 export type ContentRow = ContentInput & { id: string; review_status: string; reviewer_name: string | null; reviewer_credentials: string | null; last_reviewed: string | null; version: number; updated_at: string };
@@ -14,7 +15,10 @@ export type ActivityRow = ActivityInput & { id: string; review_status: string; r
 
 const reviewTone = (s: string) => (s === "approved" ? "sage" : s === "changes_requested" ? "red" : s === "in_review" ? "sky" : "gray") as "sage" | "red" | "sky" | "gray";
 
-export function UserRow({ user, self }: { user: { id: string; email: string; app_role: string; subscription_tier: string; disabled: boolean; ai_messages_used: number; created_at: string }; self: boolean }) {
+export function UserRow({ user, self, myRole }: { user: { id: string; email: string; app_role: string; subscription_tier: string; disabled: boolean; ai_messages_used: number; created_at: string }; self: boolean; myRole: string }) {
+  // Managers cannot change admin or manager accounts (the database checks this too).
+  const locked = self || (myRole !== "admin" && (user.app_role === "admin" || user.app_role === "manager"));
+  const roleOptions = ["parent", "professional", "reviewer", "viewer", ...(myRole === "admin" || locked ? ["manager", "admin"] : [])];
   const toast = useToast();
   const router = useRouter();
   const [role, setRole] = useState(user.app_role);
@@ -25,9 +29,9 @@ export function UserRow({ user, self }: { user: { id: string; email: string; app
   return (
     <tr className="border-b border-line/60">
       <td className="p-3">{user.email}{self && <Badge tone="sky" className="ml-1">You</Badge>}</td>
-      <td className="p-3"><select className="input min-h-9" value={role} onChange={(e) => setRole(e.target.value)} disabled={self} aria-label="Role">{["parent", "professional", "reviewer", "admin"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
-      <td className="p-3"><select className="input min-h-9" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Plan">{["free", "plus"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
-      <td className="p-3"><input type="checkbox" className="h-5 w-5 accent-lavender" checked={disabled} disabled={self} onChange={(e) => setDisabled(e.target.checked)} aria-label="Disabled" /></td>
+      <td className="p-3"><select className="input min-h-9" value={role} onChange={(e) => setRole(e.target.value)} disabled={locked} aria-label="Role">{[...new Set([...roleOptions, user.app_role])].map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? humanize(r)}</option>)}</select></td>
+      <td className="p-3"><select className="input min-h-9" value={tier} onChange={(e) => setTier(e.target.value)} disabled={locked && !self} aria-label="Plan">{["free", "plus"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
+      <td className="p-3"><input type="checkbox" className="h-5 w-5 accent-lavender" checked={disabled} disabled={locked} onChange={(e) => setDisabled(e.target.checked)} aria-label="Disabled" /></td>
       <td className="p-3">{user.ai_messages_used}</td>
       <td className="p-3 whitespace-nowrap">{formatDate(user.created_at)}</td>
       <td className="p-3"><button className="btn-soft min-h-9" disabled={!dirty || busy} onClick={async () => {
@@ -36,7 +40,7 @@ export function UserRow({ user, self }: { user: { id: string; email: string; app
         setBusy(false);
         if (r.ok) { toast("User updated"); router.refresh(); } else toast(r.error, "error");
       }}>Save</button></td>
-      <td className="p-3">{!self && user.app_role !== "admin" && <DeleteUserButton id={user.id} email={user.email} role={user.app_role} />}</td>
+      <td className="p-3">{!self && user.app_role !== "admin" && (user.app_role !== "manager" || myRole === "admin") && <DeleteUserButton id={user.id} email={user.email} role={user.app_role} />}</td>
     </tr>
   );
 }
@@ -59,7 +63,7 @@ function DeleteUserButton({ id, email, role }: { id: string; email: string; role
           setBusy(false);
           if (r.ok) { setOpen(false); toast("Account deleted"); router.refresh(); } else toast(r.error, "error");
         }}>
-          <p className="text-sm">You are deleting <strong>{email}</strong> ({humanize(role)}). This cannot be undone.</p>
+          <p className="text-sm">You are deleting <strong>{email}</strong> ({ROLE_LABEL[role] ?? humanize(role)}). This cannot be undone.</p>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
             {pro ? <>
               <li>Their listing is removed from Find a Specialist, with its credentials, photo and uploaded documents.</li>
@@ -270,16 +274,18 @@ export function ActivityManager({ items, reviews, isAdmin }: { items: ActivityRo
 const ROLE_HELP: Record<string, string> = {
   parent: "Parent Portal: child profiles, tracker, activities, AI Assistant, Parent Circle. Free plan to start.",
   professional: "Professional Portal: they complete their profile and upload credentials. Not shown to parents until you approve them.",
-  reviewer: "Reviewer Portal: can review content and the community. No access to user accounts or billing.",
-  admin: "Full access to every account, verification, subscriptions and settings.",
+  viewer: "Staff · View only: can look at every admin page (users, professionals, reports, analytics) but cannot change anything.",
+  reviewer: "Staff · Editor: edits and reviews articles and activities, and moderates Parent Circle. No access to user accounts or billing.",
+  manager: "Staff · Manager: can do everything an admin does (users, verification, subscriptions, support), except manage admin and manager accounts.",
+  admin: "Full access to everything, including adding and removing managers and admins.",
 };
 
 /** Adds a user with a role. They get an email invitation and choose their own password. */
-export function AddUserButton() {
+export function AddUserButton({ myRole }: { myRole: string }) {
   const toast = useToast();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [v, setV] = useState({ name: "", email: "", role: "parent" as "parent" | "professional" | "reviewer" | "admin" });
+  const [v, setV] = useState({ name: "", email: "", role: "parent" as "parent" | "professional" | "reviewer" | "viewer" | "manager" | "admin" });
   const [confirmAdmin, setConfirmAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -297,18 +303,22 @@ export function AddUserButton() {
           <label className="block"><span className="label">Email</span><input className="input" type="email" required value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} autoComplete="off" /></label>
           <label className="block"><span className="label">Role</span>
             <select className="input" value={v.role} onChange={(e) => { setV({ ...v, role: e.target.value as typeof v.role }); setConfirmAdmin(false); }}>
-              <option value="parent">Parent</option><option value="professional">Professional</option><option value="reviewer">Reviewer</option><option value="admin">Admin</option>
+              <optgroup label="Users"><option value="parent">Parent</option><option value="professional">Professional</option></optgroup>
+              <optgroup label="Staff (Admin Portal)">
+                <option value="viewer">Viewer (view only)</option><option value="reviewer">Editor (content &amp; community)</option>
+                {myRole === "admin" && <><option value="manager">Manager</option><option value="admin">Admin</option></>}
+              </optgroup>
             </select>
             <span className="mt-1 block text-xs text-muted">{ROLE_HELP[v.role]}</span></label>
-          {v.role === "admin" && (
+          {(v.role === "admin" || v.role === "manager") && (
             <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-lavender" checked={confirmAdmin} onChange={(e) => setConfirmAdmin(e.target.checked)} />
-              I trust this person with full admin access to all families&apos; and professionals&apos; data.</label>
+              I trust this person with {v.role === "admin" ? "full admin" : "manager"} access to all families&apos; and professionals&apos; data.</label>
           )}
           <p className="text-xs text-muted">We email them an invitation link. They choose their own password; you never see it. The link works once.</p>
           {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-ghost" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
-            <button className="btn-primary" disabled={busy || (v.role === "admin" && !confirmAdmin)}>{busy ? "Sending…" : "Send invitation"}</button>
+            <button className="btn-primary" disabled={busy || ((v.role === "admin" || v.role === "manager") && !confirmAdmin)}>{busy ? "Sending…" : "Send invitation"}</button>
           </div>
         </form>
       </Modal>

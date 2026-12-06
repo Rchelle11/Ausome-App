@@ -22,7 +22,7 @@ async function me() {
 }
 async function admin() {
   const c = await me();
-  return c && c.role === "admin" && !c.disabled ? c : null;
+  return c && (c.role === "admin" || c.role === "manager") && !c.disabled ? c : null;
 }
 function friendly(m: string) {
   if (/SUPPORT_RATE_LIMIT/.test(m)) return "You've sent many requests today. Please wait for a reply before sending more.";
@@ -133,7 +133,7 @@ export async function deleteMyAccount(confirmEmail: string): Promise<ActionResul
   if (!c.email || confirmEmail.trim().toLowerCase() !== c.email.toLowerCase()) {
     return { ok: false, error: "Type your account email exactly to confirm." };
   }
-  if (c.role === "admin") return { ok: false, error: "Admin accounts can't be deleted here. Ask another admin to remove the role first." };
+  if (c.role === "admin" || c.role === "manager") return { ok: false, error: "Admin and manager accounts can't be deleted here. Ask an admin to change the role first." };
 
   const svc = createAdminClient();
   if (!svc) {
@@ -165,6 +165,7 @@ export async function adminDeleteUser(userId: string, confirmEmail: string): Pro
   const { data: target } = await c.supabase.from("users").select("id,email,app_role").eq("id", userId).maybeSingle();
   if (!target) return { ok: false, error: "User not found." };
   if (target.app_role === "admin") return { ok: false, error: "Admin accounts can't be deleted. Change the role first." };
+  if (target.app_role === "manager" && c.role !== "admin") return { ok: false, error: "Only an admin can delete a manager account." };
   if (!target.email || confirmEmail.trim().toLowerCase() !== String(target.email).toLowerCase()) {
     return { ok: false, error: "Type the user's email exactly to confirm." };
   }
@@ -181,7 +182,7 @@ export async function adminDeleteUser(userId: string, confirmEmail: string): Pro
 const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email").max(160),
   name: z.string().trim().min(2, "Enter the person's name").max(80),
-  role: z.enum(["parent", "professional", "reviewer", "admin"]),
+  role: z.enum(["parent", "professional", "reviewer", "viewer", "manager", "admin"]),
 });
 
 /**
@@ -197,6 +198,7 @@ export async function adminInviteUser(input: z.input<typeof inviteSchema>): Prom
   const svc = createAdminClient();
   if (!svc) return { ok: false, error: "Adding users isn't set up on this server (missing service key)." };
   const { email, name, role } = p.data;
+  if ((role === "admin" || role === "manager") && c.role !== "admin") return { ok: false, error: "Only an admin can add admin or manager accounts." };
   const { data, error } = await svc.auth.admin.inviteUserByEmail(email, {
     data: { display_name: name, account_type: role === "professional" ? "professional" : "parent" },
     redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent("/reset-password?welcome=1")}`,
@@ -206,7 +208,7 @@ export async function adminInviteUser(input: z.input<typeof inviteSchema>): Prom
     if (/rate limit/i.test(error?.message ?? "")) return { ok: false, error: "Too many emails were sent recently. Please try again in an hour." };
     return { ok: false, error: "We couldn't send the invitation. Please try again." };
   }
-  if (role === "reviewer" || role === "admin") {
+  if (role !== "parent" && role !== "professional") {
     const { error: roleErr } = await c.supabase.rpc("admin_set_user", { p_user: data.user.id, p_role: role, p_tier: "free", p_disabled: false });
     if (roleErr) {
       // Never leave an account behind with a role the admin didn't ask for.

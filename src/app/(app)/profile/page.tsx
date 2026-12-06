@@ -22,7 +22,7 @@ export default async function ProfilePage() {
   ]);
   const photos = await Promise.all(children.map((c) => signedUrl(c.photo_path)));
   const name = profile.display_name || appUser.email;
-  const staff = appUser.app_role === "admin" || appUser.app_role === "reviewer";
+  const staff = ["admin", "manager", "reviewer", "viewer"].includes(appUser.app_role);
 
   const tile = (href: string, label: string, icon: React.ReactNode, tone: string) => (
     <Link key={href} href={href} className="card-interactive flex min-h-24 flex-col items-start justify-between gap-2 p-4">

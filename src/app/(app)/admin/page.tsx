@@ -35,8 +35,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const { tab: rawTab = "overview", q = "" } = sp;
   const { supabase, appUser } = await getSession();
-  const isAdmin = appUser.app_role === "admin";
-  if (!isAdmin && appUser.app_role !== "reviewer") notFound();
+  const myRole = appUser.app_role;
+  // Admins, managers and viewers see every tab; editors (reviewer) see content and community.
+  const isAdmin = myRole === "admin" || myRole === "manager" || myRole === "viewer";
+  const viewOnly = myRole === "viewer";
+  if (!isAdmin && myRole !== "reviewer") notFound();
   const tabs = TABS.filter((t) => isAdmin || !t.admin);
   const tab = tabs.some((t) => t.value === rawTab) ? rawTab : "overview";
   await supabase.rpc("log_event", { p_action: "admin.view", p_child: null, p_details: { tab } });
@@ -44,8 +47,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   let body: React.ReactNode = null;
   if (tab === "overview") {
     const [{ data: stats, error }, platform] = await Promise.all([
-      supabase.rpc("admin_stats"),
-      isAdmin ? supabase.rpc("admin_platform_stats") : Promise.resolve({ data: null, error: null }),
+      supabase.rpc("admin_stats", undefined, { get: viewOnly }),
+      isAdmin ? supabase.rpc("admin_platform_stats", undefined, { get: viewOnly }) : Promise.resolve({ data: null, error: null }),
     ]);
     const st = (stats ?? {}) as Record<string, number | Record<string, number>>;
     const ps = (platform.data ?? null) as (Record<string, number> & { recruitment: Record<string, number> }) | null;
@@ -96,15 +99,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     let query = supabase.from("users").select("id,email,app_role,subscription_tier,disabled,ai_messages_used,created_at").order("created_at", { ascending: false }).limit(200);
     if (q) query = query.ilike("email", `%${q.replace(/[%_]/g, "")}%`);
     const roleFilter = ["parent", "professional", "staff"].includes(sp.role ?? "") ? sp.role! : "";
-    if (roleFilter === "staff") query = query.in("app_role", ["admin", "reviewer"]);
+    if (roleFilter === "staff") query = query.in("app_role", ["admin", "manager", "reviewer", "viewer"]);
     else if (roleFilter) query = query.eq("app_role", roleFilter);
     const { data } = await query;
     body = (
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="h2">Users</h2><AddUserButton /></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="h2">Users</h2>{!viewOnly && <AddUserButton myRole={myRole} />}</div>
         <form className="flex gap-2"><input type="hidden" name="tab" value="users" />{roleFilter && <input type="hidden" name="role" value={roleFilter} />}<input name="q" defaultValue={q} className="input" placeholder="Search by email" /><button className="btn-soft">Search</button></form>
         <nav className="flex flex-wrap gap-2" aria-label="Filter by account type">
-          {[["", "All"], ["parent", "Parents"], ["professional", "Professionals"], ["staff", "Admins & reviewers"]].map(([k, label]) => (
+          {[["", "All"], ["parent", "Parents"], ["professional", "Professionals"], ["staff", "Staff"]].map(([k, label]) => (
             <Link key={k} href={`/admin?tab=users${k ? `&role=${k}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
               className={`rounded-full px-3 py-1 text-sm ${roleFilter === k ? "bg-lavender-strong text-white" : "bg-white text-ink ring-1 ring-line hover:bg-lavender-soft"}`}>{label}</Link>
           ))}
@@ -113,7 +116,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="card overflow-x-auto p-0">
           <table className="w-full min-w-[760px] text-sm">
             <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Plan</th><th className="p-3">Disabled</th><th className="p-3">AI used</th><th className="p-3">Joined</th><th className="p-3" /><th className="p-3" /></tr></thead>
-            <tbody>{(data ?? []).map((u) => <UserRow key={u.id} user={u} self={u.id === appUser.id} />)}</tbody>
+            <tbody>{(data ?? []).map((u) => <UserRow key={u.id} user={u} self={u.id === appUser.id} myRole={myRole} />)}</tbody>
           </table>
         </div>
       </div>
@@ -408,11 +411,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <div>
-      <PageHeader title="Admin" emoji="🛡️" subtitle={isAdmin ? "Manage users, plans, content reviews and monitor the app." : "Review educational content and activities."} />
+      <PageHeader title="Admin" emoji="🛡️" subtitle={viewOnly ? "View-only access to the admin tools." : isAdmin ? "Manage users, plans, content reviews and monitor the app." : "Review educational content and activities."} />
       <nav className="mb-4 flex gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-[var(--shadow-soft)]" aria-label="Admin sections">
         {tabs.map((t) => <Link key={t.value} href={`/admin?tab=${t.value}`} aria-current={tab === t.value ? "page" : undefined} className={cn("min-h-11 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-medium", tab === t.value ? "bg-lavender-strong text-white" : "text-ink hover:bg-lavender-soft")}>{t.label}</Link>)}
       </nav>
-      {body}
+      {viewOnly ? (
+        <>
+          <p className="mb-4 rounded-2xl bg-sky px-4 py-3 text-sm text-ink">👀 <strong>View only.</strong> You can look at everything here, but you can&apos;t change anything. Ask an admin if you need to make a change.</p>
+          {/* Every button and field is disabled for viewers; the database refuses their changes anyway. */}
+          <fieldset disabled className="min-w-0">{body}</fieldset>
+        </>
+      ) : body}
     </div>
   );
 }

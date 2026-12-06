@@ -1055,4 +1055,40 @@ select pg_temp.assert(not exists (select 1 from public.users where id = '0000000
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.assert(not exists (select 1 from public.child_profiles where owner_id = '00000000-0000-0000-0000-00000000000a'), 'deleting a parent deletes their children''s records');
 
+-- Staff roles: manager (admin without managing admins), viewer (read-only)
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000b1', 'manager@example.com', '{}'),
+ ('00000000-0000-0000-0000-0000000000b2', 'viewer@example.com', '{}'),
+ ('00000000-0000-0000-0000-0000000000b3', 'target@example.com', '{}');
+update public.users set app_role = 'manager' where id = '00000000-0000-0000-0000-0000000000b1';
+update public.users set app_role = 'viewer' where id = '00000000-0000-0000-0000-0000000000b2';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1', 'manager@example.com');
+select pg_temp.assert(public.is_admin() and public.is_staff() and not public.is_full_admin(), 'manager has admin access but is not a full admin');
+select public.admin_set_user('00000000-0000-0000-0000-0000000000b3', 'viewer', 'free', false);
+select pg_temp.assert((select app_role from public.users where id = '00000000-0000-0000-0000-0000000000b3') = 'viewer', 'manager can add a viewer');
+select public.admin_set_user('00000000-0000-0000-0000-0000000000b3', 'reviewer', 'free', false);
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-0000000000b3', 'admin', 'free', false); raise exception 'expected error';
+exception when others then if sqlerrm not like 'Only an admin%' then raise; end if; raise notice 'ok - manager cannot grant admin'; end $$;
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-0000000000b3', 'manager', 'free', false); raise exception 'expected error';
+exception when others then if sqlerrm not like 'Only an admin%' then raise; end if; raise notice 'ok - manager cannot grant manager'; end $$;
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-00000000000d', 'admin', 'free', true); raise exception 'expected error';
+exception when others then if sqlerrm not like 'Only an admin%' then raise; end if; raise notice 'ok - manager cannot disable an admin'; end $$;
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-0000000000b1', 'admin', 'free', false); raise exception 'expected error';
+exception when others then if sqlerrm not like 'You cannot change your own role%' then raise; end if; raise notice 'ok - manager cannot promote themselves'; end $$;
+
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2', 'viewer@example.com');
+select pg_temp.assert(not public.is_admin() and not public.is_staff(), 'viewer has no admin rights in a read-write request');
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-0000000000b3', 'parent', 'free', false); raise exception 'expected error';
+exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - viewer cannot change users'; end $$;
+reset role;
+begin read only;
+set local role authenticated;
+select pg_temp.assert(public.is_admin() and public.is_staff(), 'viewer can read like an admin in a read-only request');
+select pg_temp.assert((select count(*) from public.users) > 3, 'viewer sees the user list');
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-0000000000b3', 'parent', 'free', false); raise exception 'expected error';
+exception when read_only_sql_transaction then raise notice 'ok - viewer cannot write even inside a read-only request'; end $$;
+commit;
+select set_config('request.jwt.claim.sub', '', false);
+
 \echo ALL RLS TESTS PASSED

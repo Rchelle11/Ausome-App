@@ -55,7 +55,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   // Admin / reviewer portal
   if (isStaff(role)) {
-    const admin = role === "admin";
+    // Admins, managers and viewers see every admin tool (viewers read-only); editors see content and community.
+    const admin = role === "admin" || role === "manager" || role === "viewer";
     const nav: PortalNavItem[] = [
       { href: "/admin/dashboard", label: "Dashboard", icon: "BarChart3", match: ["/admin?tab=overview"] },
       ...(admin ? [
@@ -73,7 +74,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ];
     return (
       <Suspense>
-        <PortalShell portal={admin ? "Admin Portal" : "Reviewer Portal"} homeHref="/admin/dashboard" nav={nav} mobileNav={nav.slice(0, Math.min(5, nav.length))}
+        <PortalShell portal={role === "admin" ? "Admin Portal" : role === "manager" ? "Admin Portal · Manager" : role === "viewer" ? "Admin Portal · View only" : "Editor Portal"} homeHref="/admin/dashboard" nav={nav} mobileNav={nav.slice(0, Math.min(5, nav.length))}
           displayName={name} subtitle={appUser.email} mascot="bear">
           {children}
         </PortalShell>

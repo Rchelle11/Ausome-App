@@ -17,7 +17,7 @@ export const getCommunity = cache(async () => {
   const hasPlus = plus === true;
   const suspended = !!member && member.status === "suspended" && (!member.suspended_until || Date.parse(member.suspended_until) > Date.now());
   const lang = s.profile.language;
-  return { ...s, member, suspended, hasPlus, lang, fil: lang === "fil", t: communityText(lang), isStaff: ["admin", "reviewer"].includes(s.appUser.app_role) };
+  return { ...s, member, suspended, hasPlus, lang, fil: lang === "fil", t: communityText(lang), isStaff: ["admin", "manager", "reviewer"].includes(s.appUser.app_role) };
 });
 
 export const POST_SELECT =

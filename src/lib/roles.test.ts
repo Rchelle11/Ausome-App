@@ -38,4 +38,12 @@ describe("role portals", () => {
   it("lets every role set a new password", () => {
     for (const r of ["parent", "professional", "admin", "reviewer"]) expect(redirectFor(r, "/reset-password")).toBeNull();
   });
+  it("sends every staff role to the Admin Portal and keeps others out", () => {
+    for (const r of ["manager", "viewer", "reviewer"]) {
+      expect(homeFor(r)).toBe("/admin/dashboard");
+      expect(redirectFor(r, "/admin?tab=users")).toBeNull();
+    }
+    expect(redirectFor("parent", "/admin")).toBe("/parent/dashboard");
+    expect(redirectFor("professional", "/admin/dashboard")).toBe("/professional/dashboard");
+  });
 });

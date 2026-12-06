@@ -3,9 +3,26 @@
  * set at sign-up (parent or professional) or by an admin. The database enforces what each
  * role may do; these rules decide which portal pages a role may open.
  */
-export type Role = "parent" | "professional" | "reviewer" | "admin" | "therapist";
+export type Role = "parent" | "professional" | "reviewer" | "manager" | "viewer" | "admin" | "therapist";
 
-export const isStaff = (role: string | null | undefined) => role === "admin" || role === "reviewer";
+/**
+ * Staff roles, all in the Admin Portal (the database enforces each one):
+ *   admin    full access
+ *   manager  admin access, but cannot manage admin or manager accounts
+ *   reviewer shown as "Editor": content and community moderation
+ *   viewer   read-only
+ */
+export const STAFF_ROLES = ["admin", "manager", "reviewer", "viewer"] as const;
+export const isStaff = (role: string | null | undefined) => (STAFF_ROLES as readonly string[]).includes(role ?? "");
+/** May use the admin tools (users, verification, billing...). */
+export const canAdminister = (role: string | null | undefined) => role === "admin" || role === "manager";
+/** May act on content and the community. */
+export const canModerate = (role: string | null | undefined) => role === "admin" || role === "manager" || role === "reviewer";
+
+export const ROLE_LABEL: Record<string, string> = {
+  parent: "Parent", professional: "Professional", therapist: "Parent (legacy)",
+  reviewer: "Editor", viewer: "Viewer", manager: "Manager", admin: "Admin",
+};
 export const isProfessional = (role: string | null | undefined) => role === "professional";
 
 export function homeFor(role: string | null | undefined): string {

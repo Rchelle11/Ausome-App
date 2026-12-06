@@ -11,13 +11,14 @@ async function staff(requireAdmin = false) {
   if (!user) return null;
   const { data } = await supabase.from("users").select("app_role,disabled").eq("id", user.id).single();
   if (!data || data.disabled) return null;
-  if (requireAdmin ? data.app_role !== "admin" : !["admin", "reviewer"].includes(data.app_role)) return null;
+  // Admin tools: admins and managers. Content tools: also editors (reviewer). Viewers: never.
+  if (requireAdmin ? !["admin", "manager"].includes(data.app_role) : !["admin", "manager", "reviewer"].includes(data.app_role)) return null;
   return { supabase, user, role: data.app_role as string };
 }
 const FORBIDDEN = { ok: false as const, error: "You don't have permission to do this." };
 const dbError = (m: string) => ({ ok: false as const, error: m.includes("row-level") || m.includes("Forbidden") ? FORBIDDEN.error : m });
 
-const userSchema = z.object({ id: z.string().uuid(), role: z.enum(["parent", "professional", "reviewer", "admin"]), tier: z.enum(["free", "plus"]), disabled: z.boolean() });
+const userSchema = z.object({ id: z.string().uuid(), role: z.enum(["parent", "professional", "reviewer", "viewer", "manager", "admin"]), tier: z.enum(["free", "plus"]), disabled: z.boolean() });
 export async function setUser(input: z.infer<typeof userSchema>): Promise<ActionResult> {
   const p = userSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid values" };
