@@ -36,7 +36,7 @@ export async function startCheckout(cycle: "monthly" | "yearly"): Promise<Action
   try {
     const checkout = await paymentProvider.createCheckout({
       referenceId: row.payment_id, amountCentavos: row.amount_centavos, cycle, email: c.user.email ?? "",
-      successUrl: `${siteUrl}/billing?checkout=done`, cancelUrl: `${siteUrl}/upgrade?checkout=cancelled`,
+      successUrl: `${siteUrl}/billing?checkout=done`, cancelUrl: `${siteUrl}/billing?checkout=cancelled`,
     });
     const { error: refErr } = await c.supabase.rpc("set_checkout_reference", { p_payment: row.payment_id, p_checkout: checkout.checkoutId });
     if (refErr) return { ok: false, error: friendly(refErr.message, c.fil) };

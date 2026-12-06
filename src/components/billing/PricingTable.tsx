@@ -39,19 +39,23 @@ export function PricingTable({ lang, mode, currentTier = "free", paymentsReady =
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="card flex flex-col">
-          <h2 className="text-lg font-bold">Free</h2>
+        <section className={cn("card flex flex-col", mode === "upgrade" && !isPlus && "ring-2 ring-sage")}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Free</h2>
+            {mode === "upgrade" && !isPlus && <Badge tone="sage">✓ {t("Current plan", "Kasalukuyang plan")}</Badge>}
+          </div>
           <p className="mt-1 text-3xl font-bold">₱0</p>
           <p className="text-sm text-muted">{t("Forever", "Habambuhay")}</p>
           <ul className="mt-4 flex-1 space-y-2 text-sm">{FREE_FEATURES.map((f) => <li key={f.en} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#3f7a55]" aria-hidden />{f[lang]}</li>)}</ul>
           {mode === "public" ? <Link href="/signup" className="btn-secondary mt-4">{t("Start free", "Magsimula nang libre")}</Link>
-            : !isPlus && <p className="mt-4 text-center text-sm font-medium text-muted">{t("Your current plan", "Kasalukuyang plan mo")}</p>}
+            : !isPlus && <p className="mt-4 rounded-xl bg-sage/40 p-3 text-center text-sm font-semibold">{t("You're on Free", "Naka-Free ka")}</p>}
         </section>
 
         <section className="card flex flex-col ring-2 ring-lavender">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold">Plus</h2>
-            {cycle === "yearly" && <Badge tone="sage">{t("Best Value", "Pinakasulit")}</Badge>}
+            {mode === "upgrade" && isPlus ? <Badge tone="lavender">✓ {t("Current plan", "Kasalukuyang plan")}</Badge>
+              : cycle === "yearly" && <Badge tone="sage">{t("Best Value", "Pinakasulit")}</Badge>}
           </div>
           {cycle === "monthly" ? (
             <><p className="mt-1 text-3xl font-bold">{peso(PRICES.monthly)}<span className="text-base font-medium text-muted"> / {t("month", "buwan")}</span></p>
@@ -62,7 +66,8 @@ export function PricingTable({ lang, mode, currentTier = "free", paymentsReady =
           )}
           <ul className="mt-4 flex-1 space-y-2 text-sm">{PLUS_FEATURES.map((f) => <li key={f.en} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-lavender-dark" aria-hidden />{f[lang]}</li>)}</ul>
           {mode === "public" ? <Link href="/signup?next=%2Fupgrade" className="btn-primary mt-4">{t("Get Plus", "Kunin ang Plus")}</Link>
-            : isPlus ? <Link href="/billing" className="btn-secondary mt-4">{t("Manage or renew Plus", "Pamahalaan o i-renew ang Plus")}</Link>
+            : isPlus ? (paymentsReady ? <Button variant="secondary" className="mt-4" loading={busy} onClick={checkout}>{t(`Renew: pay ${peso(PRICES[cycle])}`, `I-renew: magbayad ng ${peso(PRICES[cycle])}`)}</Button>
+              : <p className="mt-4 rounded-xl bg-lavender-soft p-3 text-center text-sm font-semibold">{t("You're on Plus", "Naka-Plus ka")}</p>)
             : paymentsReady ? <Button className="mt-4" loading={busy} onClick={checkout}>{t(`Pay ${peso(PRICES[cycle])} with PayMongo`, `Magbayad ng ${peso(PRICES[cycle])} gamit ang PayMongo`)}</Button>
             : <p className="mt-4 rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900">{t("Online payment is not switched on yet. Please check back soon.", "Hindi pa bukas ang online na pagbabayad. Bumalik ulit sa lalong madaling panahon.")}</p>}
           {mode === "upgrade" && !isPlus && paymentsReady && <p className="mt-2 text-center text-xs text-muted">{t("GCash, Maya, card or GrabPay on PayMongo's secure page. LittleSteps never sees your card details.", "GCash, Maya, card o GrabPay sa secure na page ng PayMongo. Hindi nakikita ng LittleSteps ang detalye ng card mo.")}</p>}

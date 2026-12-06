@@ -24,7 +24,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
       {!hasPlus ? (
         <div className="card space-y-2 text-sm">
           <p>{fil ? "Kasama sa LittleSteps Plus ang pag-post sa Parent Circle. Libre pa rin ang pagbasa." : "Posting in Parent Circle is part of LittleSteps Plus. Reading stays free."}</p>
-          <Link href="/upgrade" className="btn-primary">⭐ {fil ? "Tingnan ang Plus" : "See Plus"}</Link>
+          <Link href="/billing" className="btn-primary">⭐ {fil ? "Tingnan ang Plus" : "See Plus"}</Link>
         </div>
       ) : suspended ? <p className="card text-sm">{fil ? "Naka-pause ang pag-post mo sa ngayon." : "Your posting is paused for now."}</p> : (
         <Composer lang={profile.language} userId={user.id} categories={categories ?? []} initialType={initialType} initialCategory={c} isProfessional={isPro}

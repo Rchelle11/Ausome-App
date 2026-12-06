@@ -35,7 +35,7 @@ export default async function SettingsPage() {
         <p className="mb-3 text-sm text-muted">Your current plan: <strong>{appUser.subscription_tier === "plus" ? "Plus" : "Free"}</strong>. Free includes up to 3 children; Plus up to 10 and full Parent Circle participation.</p>
         <div className="flex flex-wrap gap-2">
           <Link href="/billing" className="btn-secondary">Plan and billing</Link>
-          {appUser.subscription_tier !== "plus" && <Link href="/upgrade" className="btn-primary">See Plus</Link>}
+          {appUser.subscription_tier !== "plus" && <Link href="/billing" className="btn-primary">See Plus</Link>}
         </div>
         <p className="mt-2 text-xs text-muted">Demo children don&apos;t count toward the child limit.</p>
       </section>

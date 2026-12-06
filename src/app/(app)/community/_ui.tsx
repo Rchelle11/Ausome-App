@@ -47,7 +47,7 @@ export async function CommunityShell({ tab, children, action }: { tab: Tab; chil
       {member && !hasPlus && !suspended && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-3 text-sm shadow-[var(--shadow-soft)]">
           <span>{fil ? "Libre ang pagbasa. Para mag-post, mag-comment, mag-react at sumali sa grupo, kailangan ang Plus." : "Reading is free. Posting, commenting, reacting and joining groups need Plus."}</span>
-          <Link href="/upgrade" className="btn-secondary min-h-10">⭐ {fil ? "Tingnan ang Plus" : "See Plus"}</Link>
+          <Link href="/billing" className="btn-secondary min-h-10">⭐ {fil ? "Tingnan ang Plus" : "See Plus"}</Link>
         </div>
       )}
       {action && hasPlus && <div className="mb-4">{action}</div>}

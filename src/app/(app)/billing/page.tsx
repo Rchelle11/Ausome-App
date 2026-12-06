@@ -4,6 +4,8 @@ import { CHILD_LIMIT, peso, tierOf } from "@/lib/plans";
 import { Badge, EmptyState } from "@/components/ui";
 import { PageHeader } from "@/components/ui/server";
 import { CancelToggle, CheckoutPending } from "./BillingClient";
+import { PricingTable } from "@/components/billing/PricingTable";
+import { paymentProvider } from "@/lib/payments/paymongo";
 
 export const metadata = { title: "Billing" };
 
@@ -29,17 +31,21 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <PageHeader title={t("Plan and billing", "Plan at bayad")} emoji="💳" />
+    <div className="mx-auto max-w-4xl space-y-5">
+      <PageHeader title={t("Plan and billing", "Plan at bayad")} emoji="💳"
+        subtitle={t("Your plan, what Plus adds, and your payments.", "Ang plan mo, ang dagdag ng Plus, at ang mga bayad mo.")} />
       {checkout === "done" && <CheckoutPending lang={lang} isPlus={tier === "plus"} />}
+      {checkout === "cancelled" && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{t("Checkout was cancelled. You were not charged.", "Kinansela ang checkout. Walang nasingil.")}</p>}
+
+      <PricingTable lang={lang} mode="upgrade" currentTier={appUser.subscription_tier} paymentsReady={paymentProvider.isConfigured()} />
 
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-sm text-muted">{t("Current plan", "Kasalukuyang plan")}</p>
+            <p className="text-sm text-muted">{t("Your plan", "Plan mo")}</p>
             <p className="text-2xl font-bold">{tier === "plus" ? "Plus" : "Free"}</p>
           </div>
-          {tier === "plus" ? <Badge tone="lavender">⭐ Plus</Badge> : <Link href="/upgrade" className="btn-primary">{t("Upgrade to Plus", "Mag-upgrade sa Plus")}</Link>}
+          <Badge tone={tier === "plus" ? "lavender" : "sage"}>{tier === "plus" ? "⭐ Plus" : t("Current plan", "Kasalukuyang plan")}</Badge>
         </div>
         <p className="text-sm">{t(`Child profiles: ${kids ?? 0} of ${CHILD_LIMIT[tier]}`, `Profile ng anak: ${kids ?? 0} sa ${CHILD_LIMIT[tier]}`)}</p>
         {active && sub && (
@@ -49,7 +55,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               : t(`Renewal date: ${fmt(sub.current_period_end, fil)}`, `Petsa ng renewal: ${fmt(sub.current_period_end, fil)}`)}</p>
             <p className="text-xs text-muted">{t("Plus is prepaid. To keep it, renew before this date — we'll remind you 3 days before.", "Prepaid ang Plus. I-renew bago ang petsang ito — paaalalahanan ka namin 3 araw bago.")}</p>
             <div className="flex flex-wrap gap-2">
-              <Link href="/upgrade" className="btn-secondary">{t("Renew now", "I-renew ngayon")}</Link>
               <CancelToggle lang={lang} cancelling={sub.cancel_at_period_end} />
             </div>
           </div>

@@ -19,7 +19,7 @@ export default async function ChildrenPage() {
   return (
     <div>
       <PageHeader title="My Children" emoji="👶" subtitle={`Your ${tier === "plus" ? "Plus" : "Free"} plan includes ${limit} child profiles (${owned} used). Children shared with you appear here too.`}
-        actions={<>{owned < limit ? <Link href="/children/new" className="btn-primary"><Plus className="h-4 w-4" />Add a child</Link> : <Link href="/upgrade" className="btn-secondary">{tier === "plus" ? "Plan limit reached" : "Upgrade to Plus to add more"}</Link>}<DemoButton /></>} />
+        actions={<>{owned < limit ? <Link href="/children/new" className="btn-primary"><Plus className="h-4 w-4" />Add a child</Link> : <Link href="/billing" className="btn-secondary">{tier === "plus" ? "Plan limit reached" : "Upgrade to Plus to add more"}</Link>}<DemoButton /></>} />
       {children.length === 0 ? (
         <EmptyState icon="👶" title="No child profiles yet" hint="Create a profile to start tracking, or load a clearly-labelled demo profile to explore." action={<Link href="/children/new" className="btn-primary">Add a child</Link>} />
       ) : (

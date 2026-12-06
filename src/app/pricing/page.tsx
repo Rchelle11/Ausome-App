@@ -15,7 +15,7 @@ export default async function PricingPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-lavender text-lg text-white" aria-hidden>👣</span>
             <span className="text-lg">Little<span className="text-lavender">Steps</span></span>
           </Link>
-          {user ? <Link href="/upgrade" className="btn-primary">Upgrade</Link> : <Link href="/login" className="btn-ghost">Log in</Link>}
+          {user ? <Link href="/billing" className="btn-primary">Upgrade</Link> : <Link href="/login" className="btn-ghost">Log in</Link>}
         </header>
         <div className="mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-6 sm:px-6">
           <div className="text-center">
