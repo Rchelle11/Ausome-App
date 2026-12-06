@@ -22,6 +22,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const { data: me } = await supabase.from("users").select("app_role").eq("id", user.id).maybeSingle();
+  if (me?.app_role === "professional") return NextResponse.json({ error: "The AI Assistant is part of the parent portal." }, { status: 403 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });

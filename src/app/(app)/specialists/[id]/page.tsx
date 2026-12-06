@@ -38,7 +38,7 @@ export default async function SpecialistProfile({ params }: { params: Promise<{ 
   }
   const sp = s as unknown as Record<string, unknown> & {
     id: string; full_name: string; credentials_suffix: string | null; photo_path: string | null; status: string; user_id: string | null;
-    bio: string | null; scope_of_practice: string | null; training: string | null; autism_experience: string | null; languages: string[];
+    bio: string | null; scope_of_practice: string | null; training: string | null; years_experience: number | null; autism_experience: string | null; languages: string[];
     offers_online: boolean; offers_in_person: boolean; contact_phone: string | null; contact_email: string | null; website: string | null;
     booking_method: string | null; booking_url: string | null; booking_notes: string | null; fee_min: number | null; fee_max: number | null; fee_notes: string | null;
     fees_verified_at: string | null; payment_options: string[]; payment_verified_at: string | null; accepts_app_requests: boolean; accepts_record_sharing: boolean;
@@ -104,11 +104,12 @@ export default async function SpecialistProfile({ params }: { params: Promise<{ 
             {!autismTrainingVerified && listed && <p className="mt-2 text-xs text-muted">{t("A verified licence confirms they may practise their profession. It does not by itself confirm specialised autism training.", "Kinukumpirma ng beripikadong licence na puwede silang magpraktis. Hindi nito mismo kinukumpirma ang espesyal na autism training.")}</p>}
           </section>
 
-          {(sp.bio || sp.scope_of_practice || sp.training || sp.autism_experience) && (
+          {(sp.bio || sp.scope_of_practice || sp.training || sp.autism_experience || sp.years_experience != null) && (
             <section className="card space-y-3">
               <h3 className="h2">{t("About", "Tungkol")}</h3>
               <p className="text-xs text-muted">{t("Written by the professional.", "Isinulat ng propesyonal.")}</p>
               {sp.bio && <p className="whitespace-pre-line text-sm">{sp.bio}</p>}
+              {sp.years_experience != null && <p className="text-sm"><span className="font-semibold">{t("Years of experience:", "Taon ng karanasan:")}</span> {sp.years_experience} {t("(self-reported)", "(ayon sa propesyonal)")}</p>}
               {sp.scope_of_practice && <div><h4 className="text-sm font-semibold">{t("Scope of practice", "Saklaw ng praktis")}</h4><p className="whitespace-pre-line text-sm">{sp.scope_of_practice}</p></div>}
               {sp.training && <div><h4 className="text-sm font-semibold">{t("Training", "Training")}</h4><p className="whitespace-pre-line text-sm">{sp.training}</p></div>}
               {sp.autism_experience && <div><h4 className="text-sm font-semibold">{t("Experience with autistic children", "Karanasan sa mga batang autistic")}</h4><p className="whitespace-pre-line text-sm">{sp.autism_experience}</p></div>}

@@ -20,6 +20,29 @@ end $$;
 create or replace function pg_temp.assert(cond boolean, msg text) returns void language plpgsql as $$
 begin if not coalesce(cond, false) then raise exception 'ASSERTION FAILED: %', msg; end if; raise notice 'ok - %', msg; end $$;
 
+-- Account types: sign-up picks parent or professional, never a staff role
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000a1', 'pro.signup@example.com', '{"account_type":"professional","display_name":"Dr Signup","phone":"0917 000 0000"}'),
+ ('00000000-0000-0000-0000-0000000000a2', 'sneaky@example.com', '{"account_type":"admin","app_role":"admin"}');
+select pg_temp.assert((select app_role from public.users where id = '00000000-0000-0000-0000-0000000000a1') = 'professional', 'professional sign-up gets the professional role');
+select pg_temp.assert((select phone from public.parent_profiles where user_id = '00000000-0000-0000-0000-0000000000a1') = '0917 000 0000', 'sign-up stores the contact number');
+select pg_temp.assert((select app_role from public.users where id = '00000000-0000-0000-0000-0000000000a2') = 'parent', 'sign-up cannot choose admin');
+select pg_temp.assert((select app_role from public.users where id = '00000000-0000-0000-0000-00000000000a') = 'parent', 'default sign-up is a parent account');
+select pg_temp.assert(not (select onboarding_completed from public.parent_profiles where user_id = '00000000-0000-0000-0000-00000000000a'), 'new parents start onboarding');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', 'pro.signup@example.com');
+do $$ begin
+  insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-0000000000a1', 'Not mine', '2022-01-01');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - professional accounts cannot create child profiles'; end $$;
+do $$ begin
+  update public.users set app_role = 'admin' where id = '00000000-0000-0000-0000-0000000000a1';
+exception when others then if sqlerrm not like 'Not allowed%' then raise; end if; end $$;
+select pg_temp.assert(public.current_app_role() = 'professional', 'users cannot change their own role');
+select pg_temp.assert(public.current_app_role() = 'professional', 'current_app_role reports the signed-in role');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
 -- profile bootstrap
 select pg_temp.assert((select language from public.parent_profiles where user_id = '00000000-0000-0000-0000-00000000000a') = 'fil', 'signup creates parent profile with language');
 
@@ -126,7 +149,7 @@ select pg_temp.assert((select count(*) from public.child_profiles) = 0, 'revoked
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
 select pg_temp.assert((select count(*) from public.child_profiles) = 0, 'admin cannot read child data without authorisation');
 select pg_temp.assert((select count(*) from public.audit_logs where table_name = 'caregiver_permissions') >= 2, 'permission changes audited');
-select pg_temp.assert((public.admin_stats() ->> 'users')::int = 4, 'admin stats');
+select pg_temp.assert((public.admin_stats() ->> 'users')::int = 6, 'admin stats');
 do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-00000000000a', 'parent', 'premium', false); raise exception 'expected error';
 exception when others then if sqlerrm <> 'Invalid plan' then raise; end if; raise notice 'ok - old plan names rejected'; end $$;
 select public.admin_set_user('00000000-0000-0000-0000-00000000000a', 'parent', 'plus', false);
@@ -464,7 +487,8 @@ select pg_temp.assert((select review_status = 'in_review' and version = 2 from p
 -- Find a Specialist
 -- ===========================================================================
 reset role;
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000009', 'pro.g@example.com', '{"account_type":"professional","display_name":"Pro G"}');
+select pg_temp.assert((select app_role from public.users where id = '00000000-0000-0000-0000-000000000009') = 'professional', 'professional sign-up creates a professional account');
 set role authenticated;
 
 -- A professional creates a listing: always starts as draft, not public
@@ -536,6 +560,17 @@ insert into public.specialist_favorites (specialist_id) values ('aaaaaaaa-0000-0
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 select pg_temp.assert((select count(*) from public.specialist_favorites) = 0, 'saved specialists are private');
 
+-- Parent accounts cannot create specialist listings
+do $$ begin
+  insert into public.specialists (user_id, category_id, full_name)
+    select '00000000-0000-0000-0000-00000000000b', id, 'Parent Listing' from public.specialist_categories where slug = 'speech-language-pathologist';
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - parent accounts cannot create professional listings'; end $$;
+-- An admin can change an account to professional
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select public.admin_set_user('00000000-0000-0000-0000-00000000000f', 'professional', 'free', false);
+do $$ begin perform public.admin_set_user('00000000-0000-0000-0000-00000000000f', 'superuser', 'free', false); raise exception 'expected invalid role';
+exception when others then if sqlerrm <> 'Invalid role' then raise; end if; raise notice 'ok - only known roles can be assigned'; end $$;
 -- Scope: therapy professions cannot list autism assessment
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000f', 'parent.f@example.com');
 insert into public.specialists (id, user_id, category_id, full_name)

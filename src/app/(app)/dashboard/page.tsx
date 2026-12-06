@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarClock, Plus, Bell, CheckCircle2, Circle, ChevronRight } from "lucide-react";
 import { getChildren, getPlan, getSession, signedUrl } from "@/lib/session";
 import { recentTimeline, regressionFlags, startOfToday } from "@/lib/data";
@@ -41,7 +42,9 @@ function HardMoment({ title, hint }: { title: string; hint: string }) {
 }
 
 export default async function DashboardPage() {
-  const { supabase, profile } = await getSession();
+  const { supabase, profile, user } = await getSession();
+  const { data: onboarding } = await supabase.from("parent_profiles").select("onboarding_completed").eq("user_id", user.id).maybeSingle();
+  if (onboarding && !onboarding.onboarding_completed) redirect("/parent/onboarding");
   const { active: child } = await getChildren();
   const d = getDict(profile.language);
   const hour = new Date().getHours();

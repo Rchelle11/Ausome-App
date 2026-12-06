@@ -17,7 +17,7 @@ type ChildLite = { id: string; name: string; ageLabel: string; photoUrl: string 
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/dashboard" className={cn("flex items-center gap-2 font-bold text-ink", className)}>
+    <Link href="/parent/dashboard" className={cn("flex items-center gap-2 font-bold text-ink", className)}>
       <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-lavender-soft to-pink shadow-[var(--shadow-soft)]" aria-hidden><Mascot kind="bear" size={34} still /></span>
       <span className="text-lg font-extrabold tracking-tight">Little<span className="text-lavender-strong">Steps</span></span>
     </Link>

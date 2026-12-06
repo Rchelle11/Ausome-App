@@ -17,7 +17,7 @@ function FieldError({ msg }: { msg?: string }) {
 }
 
 function safeNext(n: string | null) {
-  return n && n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard";
+  return n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
 }
 
 export function LoginForm() {
@@ -46,41 +46,103 @@ export function LoginForm() {
   );
 }
 
-const signupSchema = z.object({
-  display_name: z.string().trim().min(1, "Tell us your name").max(80),
-  email, password,
+const phoneRe = /^\+?[0-9][0-9 ()-]{6,19}$/;
+const signupBase = {
+  display_name: z.string().trim().min(2, "Enter your full name").max(80),
+  email, password, confirm: z.string(),
   language: z.enum(["en", "fil"]),
+  terms: z.literal(true, { message: "Please agree to the Terms and Privacy Policy" }),
+};
+const parentSchema = z.object({
+  ...signupBase,
+  phone: z.string().trim().max(40).refine((v) => v === "" || phoneRe.test(v), "Enter a valid contact number, or leave it blank"),
   consent: z.literal(true, { message: "Please confirm to continue" }),
-});
+}).refine((v) => v.password === v.confirm, { message: "Passwords don't match", path: ["confirm"] });
+const professionalSchema = z.object({
+  ...signupBase,
+  phone: z.string().trim().max(40).refine((v) => phoneRe.test(v), "Enter a contact number parents and our team can reach"),
+  category: z.string(),
+  consent: z.literal(true, { message: "Please agree to the professional terms" }),
+}).refine((v) => v.password === v.confirm, { message: "Passwords don't match", path: ["confirm"] });
 
-export function SignupForm() {
-  const params = useSearchParams();
+type SignupValues = { display_name: string; email: string; password: string; confirm: string; language: "en" | "fil"; terms: true; phone: string; consent: true; category?: string };
+
+/**
+ * Account sign-up. The account type is fixed by the page (parent or professional) and sent as
+ * sign-up metadata; the database sets the role from it and never grants staff roles at sign-up.
+ */
+export function AccountSignupForm({ type, categories = [] }: { type: "parent" | "professional"; categories?: { id: string; label: string }[] }) {
+  const pro = type === "professional";
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(signupSchema), defaultValues: { language: "en" as const, display_name: "", email: "", password: "", consent: false as unknown as true } });
-  if (sent) return <Alert tone="success" title="Check your email">We sent you a confirmation link. Open it to activate your account.</Alert>;
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { register, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<SignupValues>({
+    resolver: zodResolver(pro ? professionalSchema : parentSchema) as never,
+    defaultValues: { language: "en", display_name: "", email: "", password: "", confirm: "", phone: "", category: "", terms: false as unknown as true, consent: false as unknown as true },
+  });
+  if (sentTo) {
+    return (
+      <div className="space-y-4 text-center">
+        <p className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sage text-2xl" aria-hidden>📬</p>
+        <h1 className="h2">Check your email</h1>
+        <p className="text-sm text-muted">We sent a confirmation link to <strong className="text-ink">{sentTo}</strong>. Open it on this device to activate your account.</p>
+        <p className="text-sm text-muted">{pro
+          ? "After you confirm, you will continue your professional registration: licence, credentials, clinic and schedule. Our team reviews everything before your profile is shown to parents."
+          : "After you confirm, we will set up your profile and your child's profile together."}</p>
+        <p className="text-xs text-muted">No email after a few minutes? Check your spam folder, or <Link href="/login" className="text-lavender-dark hover:underline">log in</Link> if you already confirmed.</p>
+      </div>
+    );
+  }
   return (
     <form className="space-y-4" noValidate onSubmit={handleSubmit(async (v) => {
       setError(null);
-      const next = safeNext(params.get("next"));
+      // Profession is chosen here when the list loaded; otherwise in the first registration step.
+      if (pro && categories.length > 0 && !v.category) return setFieldError("category", { message: "Choose your profession" });
+      const next = pro ? "/pro/register" : "/";
+      const meta: Record<string, string> = { account_type: type, display_name: v.display_name, language: v.language };
+      if (v.phone) meta.phone = v.phone;
+      if (pro && v.category) meta.category = v.category;
       const { data, error } = await createClient().auth.signUp({
         email: v.email, password: v.password,
-        options: { data: { display_name: v.display_name, language: v.language }, emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+        options: { data: meta, emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
       });
       if (error) return setError(error.message);
-      if (data.session) window.location.assign(next === "/dashboard" ? "/children/new" : next); else setSent(true);
+      if (data.session) window.location.assign(next); else setSentTo(v.email);
     })}>
-      <h1 className="h2">Create your account</h1>
-      <div><label className="label" htmlFor="display_name">Your name</label><input id="display_name" className="input" autoComplete="name" {...register("display_name")} /><FieldError msg={errors.display_name?.message} /></div>
-      <div><label className="label" htmlFor="email">Email</label><input id="email" type="email" autoComplete="email" className="input" {...register("email")} /><FieldError msg={errors.email?.message} /></div>
-      <div><label className="label" htmlFor="password">Password</label><input id="password" type="password" autoComplete="new-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>
-      <div><label className="label" htmlFor="language">Language / Wika</label>
-        <select id="language" className="input" {...register("language")}><option value="en">English</option><option value="fil">Filipino</option></select></div>
-      <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#9b83c9]" {...register("consent")} />
-        <span>I understand LittleSteps helps me record observations and learn. It does not diagnose conditions or replace professional care.</span></label>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-lavender-dark">{pro ? "Professional account" : "Parent account"}</p>
+        <h1 className="h2">{pro ? "Join as a Doctor / Specialist" : "Create your parent account"}</h1>
+        <p className="mt-1 text-sm text-muted">{pro ? "Free for professionals, always. You will add your licence and credentials after confirming your email." : "Free to start. You can upgrade to Plus any time."}</p>
+      </div>
+      <div><label className="label" htmlFor="display_name">{pro ? "Full name (as on your licence)" : "Full name"}</label><input id="display_name" className="input" autoComplete="name" {...register("display_name")} /><FieldError msg={errors.display_name?.message} /></div>
+      <div><label className="label" htmlFor="email">{pro ? "Professional email" : "Email"}</label><input id="email" type="email" autoComplete="email" className="input" {...register("email")} /><FieldError msg={errors.email?.message} /></div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div><label className="label" htmlFor="password">Password</label><input id="password" type="password" autoComplete="new-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>
+        <div><label className="label" htmlFor="confirm">Confirm password</label><input id="confirm" type="password" autoComplete="new-password" className="input" {...register("confirm")} /><FieldError msg={errors.confirm?.message} /></div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div><label className="label" htmlFor="phone">Contact number{pro ? "" : <span className="font-normal text-muted"> (optional)</span>}</label><input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="09XX XXX XXXX" className="input" {...register("phone")} /><FieldError msg={errors.phone?.message} /></div>
+        <div><label className="label" htmlFor="language">Language / Wika</label>
+          <select id="language" className="input" {...register("language")}><option value="en">English</option><option value="fil">Filipino</option></select></div>
+      </div>
+      {pro && categories.length > 0 && (
+        <div><label className="label" htmlFor="category">Profession</label>
+          <select id="category" className="input" {...register("category")}>
+            <option value="">Choose…</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <FieldError msg={errors.category?.message} /></div>
+      )}
+      <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#9b83c9]" {...register("terms")} />
+        <span>I agree to the <Link href="/terms" target="_blank" className="text-lavender-dark underline">Terms of Use</Link> and <Link href="/privacy" target="_blank" className="text-lavender-dark underline">Privacy Policy</Link>.</span></label>
+      <FieldError msg={errors.terms?.message} />
+      <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#9b83c9]" {...register("consent")} />
+        <span>{pro
+          ? <>I agree to the <Link href="/terms#professionals" target="_blank" className="text-lavender-dark underline">professional terms</Link>: the details and documents I submit are true and mine, my profile is shown to parents only after LittleSteps verifies my credentials, and I will not use LittleSteps to diagnose a child without a proper consultation.</>
+          : "I understand LittleSteps helps me record observations and learn. It does not diagnose conditions or replace professional care."}</span></label>
       <FieldError msg={errors.consent?.message} />
       {error && <Alert tone="danger">{error}</Alert>}
-      <button className="btn-primary w-full" disabled={isSubmitting}>{isSubmitting && <Spinner />}Create account</button>
+      <button className="btn-primary w-full" disabled={isSubmitting}>{isSubmitting && <Spinner />}{pro ? "Create professional account" : "Create parent account"}</button>
+      <p className="text-center text-sm text-muted">Parent and professional accounts are separate. <Link href="/signup" className="text-lavender-dark hover:underline">Change account type</Link></p>
       <p className="text-center text-sm">Already have an account? <Link href="/login" className="text-lavender-dark hover:underline">Log in</Link></p>
     </form>
   );
@@ -116,7 +178,7 @@ export function ResetPasswordForm() {
       setError(null);
       const { error } = await createClient().auth.updateUser({ password: v.password });
       if (error) return setError(error.message);
-      window.location.assign("/dashboard");
+      window.location.assign("/");
     })}>
       <h1 className="h2">Choose a new password</h1>
       <div><label className="label" htmlFor="password">New password</label><input id="password" type="password" autoComplete="new-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>

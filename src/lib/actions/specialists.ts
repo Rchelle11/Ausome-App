@@ -289,6 +289,7 @@ const listingSchema = z.object({
   bio: opt(2000),
   scope_of_practice: opt(2000),
   training: opt(2000),
+  years_experience: z.coerce.number().int().min(0).max(70).nullable().optional(),
   autism_experience: opt(2000),
   focus_areas: z.array(z.enum(["autism_support", "speech_delay", "developmental_delay", "behavior", "sensory", "feeding"])).max(6),
   languages: z.array(z.enum(["en", "fil", "ceb", "ilo", "hil", "war", "bik", "pam", "pag", "other"])).min(1, "Choose at least one language"),
@@ -314,7 +315,7 @@ export async function saveListing(input: z.input<typeof listingSchema>): Promise
   const p = listingSchema.safeParse(input);
   if (!p.success) return { ok: false, error: firstIssue(p.error) };
   const { data: existing } = await c.supabase.from("specialists").select("id").eq("user_id", c.user.id).maybeSingle();
-  const row = { ...p.data, fee_min: p.data.fee_min ?? null, fee_max: p.data.fee_max ?? null, booking_method: p.data.booking_method ?? null };
+  const row = { ...p.data, fee_min: p.data.fee_min ?? null, fee_max: p.data.fee_max ?? null, booking_method: p.data.booking_method ?? null, years_experience: p.data.years_experience ?? null };
   const res = existing
     ? await c.supabase.from("specialists").update(row).eq("id", existing.id).select("id").single()
     : await c.supabase.from("specialists").insert({ ...row, user_id: c.user.id }).select("id").single();

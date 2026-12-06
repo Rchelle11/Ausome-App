@@ -29,6 +29,9 @@ function friendly(message: string, fil: boolean) {
 export async function startCheckout(cycle: "monthly" | "yearly"): Promise<ActionResult<{ url: string }>> {
   const c = await ctx(); if (!c) return { ok: false, error: "Please sign in again." };
   if (cycle !== "monthly" && cycle !== "yearly") return { ok: false, error: "Invalid plan" };
+  // Plus is a parent subscription; professionals are never charged.
+  const { data: me } = await c.supabase.from("users").select("app_role").eq("id", c.user.id).maybeSingle();
+  if (me?.app_role !== "parent" && me?.app_role !== "therapist") return { ok: false, error: c.fil ? "Para sa parent accounts lang ang Plus. Libre ang LittleSteps para sa mga propesyonal." : "Plus is for parent accounts. LittleSteps is free for professionals." };
   if (!paymentProvider.isConfigured()) return { ok: false, error: friendly("NOT_CONFIGURED", c.fil) };
   const { data, error } = await c.supabase.rpc("start_plus_checkout", { p_cycle: cycle }).single();
   if (error || !data) return { ok: false, error: friendly(error?.message ?? "", c.fil) };

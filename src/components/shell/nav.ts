@@ -8,7 +8,7 @@ export type NavGroup = { key: DictKey | null; items: NavItem[] };
  * `match` lists the pages that belong to a hub, so the hub stays highlighted there.
  */
 export const PRIMARY_NAV: NavItem[] = [
-  { href: "/dashboard", key: "home", icon: "Home" },
+  { href: "/parent/dashboard", key: "home", icon: "Home", match: ["/dashboard"] },
   { href: "/my-child", key: "tracker", icon: "Sprout",
     match: ["/children", "/tracker", "/development", "/milestones", "/communication", "/sensory", "/feeding", "/sleep-health", "/therapy", "/reports"] },
   { href: "/activities", key: "activities", icon: "Puzzle", match: ["/routines", "/learning", "/daily-living", "/emotions"] },

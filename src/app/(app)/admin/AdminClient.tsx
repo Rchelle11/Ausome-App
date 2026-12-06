@@ -24,7 +24,7 @@ export function UserRow({ user, self }: { user: { id: string; email: string; app
   return (
     <tr className="border-b border-line/60">
       <td className="p-3">{user.email}{self && <Badge tone="sky" className="ml-1">You</Badge>}</td>
-      <td className="p-3"><select className="input min-h-9" value={role} onChange={(e) => setRole(e.target.value)} disabled={self} aria-label="Role">{["parent", "therapist", "reviewer", "admin"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
+      <td className="p-3"><select className="input min-h-9" value={role} onChange={(e) => setRole(e.target.value)} disabled={self} aria-label="Role">{["parent", "professional", "reviewer", "admin"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
       <td className="p-3"><select className="input min-h-9" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Plan">{["free", "plus"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
       <td className="p-3"><input type="checkbox" className="h-5 w-5 accent-lavender" checked={disabled} disabled={self} onChange={(e) => setDisabled(e.target.checked)} aria-label="Disabled" /></td>
       <td className="p-3">{user.ai_messages_used}</td>

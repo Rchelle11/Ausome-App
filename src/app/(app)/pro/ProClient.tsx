@@ -58,7 +58,7 @@ async function uploadTo(bucket: string, folder: string, file: File, max: number)
 // Listing profile
 // ---------------------------------------------------------------------------
 export type ListingValues = {
-  category_id: string; full_name: string; credentials_suffix: string | null; professional_title: string | null; bio: string | null; scope_of_practice: string | null; training: string | null;
+  category_id: string; full_name: string; credentials_suffix: string | null; professional_title: string | null; bio: string | null; scope_of_practice: string | null; training: string | null; years_experience: number | null;
   autism_experience: string | null; focus_areas: string[]; languages: string[]; offers_in_person: boolean; offers_online: boolean;
   contact_phone: string | null; contact_email: string | null; website: string | null; booking_method: string | null; booking_url: string | null;
   booking_notes: string | null; fee_min: number | null; fee_max: number | null; fee_notes: string | null; payment_options: string[];
@@ -93,7 +93,7 @@ export function ListingForm({ lang, categories, initial, verified, sections, ste
       setBusy(true); setError(null);
       const r = await saveListing({
         category_id: val(f, "category_id"), full_name: val(f, "full_name"), credentials_suffix: val(f, "credentials_suffix"), professional_title: val(f, "professional_title"),
-        bio: val(f, "bio"), scope_of_practice: val(f, "scope_of_practice"), training: val(f, "training"), autism_experience: val(f, "autism_experience"),
+        bio: val(f, "bio"), scope_of_practice: val(f, "scope_of_practice"), training: val(f, "training"), years_experience: num(f, "years_experience"), autism_experience: val(f, "autism_experience"),
         focus_areas: focus as never, languages: langs as never, offers_in_person: f.get("offers_in_person") === "on", offers_online: f.get("offers_online") === "on",
         contact_phone: val(f, "contact_phone"), contact_email: val(f, "contact_email"), website: val(f, "website"),
         booking_method: (val(f, "booking_method") || null) as never, booking_url: val(f, "booking_url"), booking_notes: val(f, "booking_notes"),
@@ -123,7 +123,8 @@ export function ListingForm({ lang, categories, initial, verified, sections, ste
         <legend className="h2 mb-2">{t("About your practice", "Tungkol sa praktis")}</legend>
         <div><label className="label" htmlFor="l-bio">{t("Short bio", "Maikling bio")}</label><textarea id="l-bio" name="bio" className="input min-h-24" maxLength={2000} defaultValue={v?.bio ?? ""} /></div>
         <div><label className="label" htmlFor="l-scope">{t("Scope of practice", "Saklaw ng praktis")}</label><textarea id="l-scope" name="scope_of_practice" className="input min-h-20" maxLength={2000} defaultValue={v?.scope_of_practice ?? ""} /></div>
-        <div><label className="label" htmlFor="l-train">{t("Training", "Training")}</label><textarea id="l-train" name="training" className="input min-h-20" maxLength={2000} defaultValue={v?.training ?? ""} /></div>
+        <div><label className="label" htmlFor="l-years">{t("Years of experience", "Ilang taon nang nagpa-practice")}</label><input id="l-years" name="years_experience" type="number" inputMode="numeric" min={0} max={70} className="input max-w-32" defaultValue={v?.years_experience ?? ""} /></div>
+        <div><label className="label" htmlFor="l-train">{t("Qualifications and training", "Qualifications at training")}</label><textarea id="l-train" name="training" className="input min-h-20" maxLength={2000} defaultValue={v?.training ?? ""} /></div>
         <div><label className="label" htmlFor="l-exp">{t("Experience with autistic children", "Karanasan sa mga batang autistic")}</label><textarea id="l-exp" name="autism_experience" className="input min-h-20" maxLength={2000} defaultValue={v?.autism_experience ?? ""} /></div>
         <div><p className="label">{t("Focus areas", "Mga focus area")}</p><Toggles name="focus" options={FOCUS_AREAS.map((c) => ({ key: c.key, label: c.label[lang] }))} value={focus} onChange={setFocus} /></div>
         <div><p className="label">{t("Languages", "Mga wika")}</p><Toggles name="languages" options={LANGUAGES.map((l) => ({ key: l.code, label: l.label }))} value={langs} onChange={setLangs} /></div>

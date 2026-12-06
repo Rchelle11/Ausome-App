@@ -26,7 +26,10 @@ const STEPS = [
 export default async function JoinPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const start = user ? "/pro/register" : "/signup?next=%2Fpro%2Fregister";
+  const { data: me } = user ? await supabase.from("users").select("app_role").eq("id", user.id).maybeSingle() : { data: null };
+  // Professional accounts are separate from parent accounts: a signed-in parent needs a new account.
+  const parentSignedIn = !!user && me?.app_role !== "professional" && me?.app_role !== "admin";
+  const start = user && !parentSignedIn ? "/pro/register" : "/signup/professional";
 
   return (
     <main className="min-h-dvh bg-[radial-gradient(circle_at_top_left,#f7dde6_0,transparent_45%),radial-gradient(circle_at_bottom_right,#dceadf_0,transparent_45%)]">
@@ -47,6 +50,7 @@ export default async function JoinPage() {
           <a href="#how" className="btn-secondary px-6">How it works</a>
         </div>
         <p className="mt-3 text-sm text-muted">Takes about 15 minutes. You can save a draft and finish later.</p>
+        {parentSignedIn && <p className="mx-auto mt-3 max-w-xl rounded-2xl bg-white/80 px-4 py-2 text-sm text-muted">You are signed in with a parent account. Professional accounts are separate: log out, then create a professional account with your professional email.</p>}
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-12 sm:px-6" aria-labelledby="benefits">

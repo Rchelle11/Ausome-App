@@ -39,12 +39,12 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
 
   const initial: ListingValues | null = sp ? {
     category_id: sp.category_id, full_name: sp.full_name, credentials_suffix: sp.credentials_suffix, professional_title: sp.professional_title,
-    bio: sp.bio, scope_of_practice: sp.scope_of_practice, training: sp.training, autism_experience: sp.autism_experience, focus_areas: sp.focus_areas,
+    bio: sp.bio, scope_of_practice: sp.scope_of_practice, training: sp.training, years_experience: sp.years_experience ?? null, autism_experience: sp.autism_experience, focus_areas: sp.focus_areas,
     languages: sp.languages, offers_in_person: sp.offers_in_person, offers_online: sp.offers_online, contact_phone: sp.contact_phone,
     contact_email: sp.contact_email, website: sp.website, booking_method: sp.booking_method, booking_url: sp.booking_url, booking_notes: sp.booking_notes,
     fee_min: sp.fee_min, fee_max: sp.fee_max, fee_notes: sp.fee_notes, payment_options: sp.payment_options,
     accepts_app_requests: sp.accepts_app_requests, accepts_record_sharing: sp.accepts_record_sharing,
-  } : null;
+  } : prefill(user.user_metadata, user.email ?? null, categories.map((c) => c.id));
 
   const [creds, clinics, services, hours] = sp ? await Promise.all([
     supabase.from("specialist_credentials").select("id,credential_type,title,issuing_body,credential_number,issued_on,expires_on,document_path,is_primary,status,review_notes").eq("specialist_id", sp.id).order("is_primary", { ascending: false }),
@@ -188,4 +188,19 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
       {step > 1 && step < 5 && <p className="mt-4 text-center text-sm"><Link href="/pro" className="link">{t("Save draft and exit", "I-save ang draft at lumabas")}</Link></p>}
     </div>
   );
+}
+
+/** A new professional's first step starts from what they gave at sign-up (they can change all of it). */
+function prefill(meta: Record<string, unknown> | undefined, email: string | null, categoryIds: string[]): ListingValues | null {
+  const m = meta ?? {};
+  const str = (k: string) => (typeof m[k] === "string" && (m[k] as string).trim() ? (m[k] as string).trim() : null);
+  if (m.account_type !== "professional") return null;
+  const category = str("category");
+  return {
+    category_id: category && categoryIds.includes(category) ? category : "", full_name: str("display_name") ?? "", credentials_suffix: null, professional_title: null,
+    bio: null, scope_of_practice: null, training: null, years_experience: null, autism_experience: null, focus_areas: [],
+    languages: str("language") === "fil" ? ["fil", "en"] : ["en", "fil"], offers_in_person: true, offers_online: false, contact_phone: str("phone"),
+    contact_email: email, website: null, booking_method: null, booking_url: null, booking_notes: null,
+    fee_min: null, fee_max: null, fee_notes: null, payment_options: [], accepts_app_requests: true, accepts_record_sharing: true,
+  };
 }
