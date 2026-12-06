@@ -179,7 +179,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         "clinics:specialist_clinics(id,name,phone,verified_at,locations:clinic_locations(address_line,city,region))," +
         "services:specialist_services(id,service,fee_min,fee_max,fee_verified_at)," +
         "hours:specialist_availability(id,weekday,start_time,end_time,verified_at)")
-        .in("status", ["pending", "under_review", "verified", "expired"]).order("updated_at").limit(100),
+        .in("status", ["pending", "under_review", "needs_info", "verified", "expired"]).order("updated_at").limit(100),
       supabase.from("specialist_credentials").select("id,title,expires_on,status,specialist:specialists(full_name)").eq("status", "verified").not("expires_on", "is", null).lte("expires_on", soon).order("expires_on"),
       supabase.from("specialists").select("id", { count: "exact", head: true }).eq("status", "verified"),
     ]);

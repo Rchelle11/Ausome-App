@@ -46,10 +46,12 @@ export const langName = (c: string) => LANGUAGES.find((x) => x.code === c)?.labe
 export const SERVICES: Record<string, L> = {
   autism_assessment: l("Autism assessment", "Autism assessment"),
   developmental_assessment: l("Developmental assessment", "Developmental assessment"),
+  developmental_screening: l("Developmental screening", "Developmental screening"),
   psychological_assessment: l("Psychological assessment", "Psychological assessment"),
   consultation: l("Consultation", "Konsultasyon"),
   speech_therapy: l("Speech therapy", "Speech therapy"),
   occupational_therapy: l("Occupational therapy", "Occupational therapy"),
+  physical_therapy: l("Physical therapy", "Physical therapy"),
   feeding_therapy: l("Feeding therapy", "Feeding therapy"),
   sensory_support: l("Sensory support", "Sensory support"),
   behavior_support: l("Behavior support", "Behavior support"),
@@ -59,9 +61,10 @@ export const SERVICES: Record<string, L> = {
 };
 /** Services each kind of profession may list (enforced again in the database). */
 export const SERVICES_FOR_ROLE: Record<string, string[]> = {
-  diagnosis: ["autism_assessment", "developmental_assessment", "consultation", "parent_coaching", "behavior_support", "other"],
-  assessment: ["autism_assessment", "developmental_assessment", "psychological_assessment", "consultation", "parent_coaching", "behavior_support", "other"],
-  therapy: ["consultation", "speech_therapy", "occupational_therapy", "feeding_therapy", "sensory_support", "behavior_support", "parent_coaching", "other"],
+  diagnosis: ["autism_assessment", "developmental_assessment", "developmental_screening", "consultation", "parent_coaching", "behavior_support", "other"],
+  assessment: ["autism_assessment", "developmental_assessment", "developmental_screening", "psychological_assessment", "consultation", "parent_coaching", "behavior_support", "other"],
+  screening: ["developmental_screening", "consultation", "parent_coaching", "other"],
+  therapy: ["consultation", "speech_therapy", "occupational_therapy", "physical_therapy", "feeding_therapy", "sensory_support", "behavior_support", "parent_coaching", "other"],
   education: ["consultation", "special_education", "parent_coaching", "other"],
 };
 
@@ -83,6 +86,7 @@ export const VERIFY_STATUS: Record<string, { label: L; tone: "sage" | "amber" | 
   draft: { label: l("Draft", "Draft"), tone: "gray" },
   pending: { label: l("Pending", "Naghihintay"), tone: "amber" },
   under_review: { label: l("Under review", "Sinusuri"), tone: "sky" },
+  needs_info: { label: l("Additional information required", "Kailangan ng dagdag na impormasyon"), tone: "amber" },
   verified: { label: l("Verified", "Beripikado"), tone: "sage" },
   rejected: { label: l("Rejected", "Tinanggihan"), tone: "red" },
   expired: { label: l("Expired", "Expired"), tone: "red" },
@@ -128,6 +132,7 @@ export const NOTE_TYPES: Record<string, L> = {
 export const ROLE_NOTE: Record<string, L> = {
   diagnosis: l("Can assess and diagnose developmental conditions, including autism.", "Puwedeng sumuri at mag-diagnose ng developmental conditions, kasama ang autism."),
   assessment: l("Does psychological assessments that can be part of an autism evaluation.", "Gumagawa ng psychological assessment na puwedeng bahagi ng autism evaluation."),
+  screening: l("Checks development at regular visits and refers to a specialist when needed. Usually does not make the autism diagnosis.", "Sinusuri ang development sa regular na check-up at nagre-refer sa espesyalista kung kailangan. Kadalasang hindi siya ang nagdi-diagnose ng autism."),
   therapy: l("Provides therapy and support. Does not diagnose autism.", "Nagbibigay ng therapy at suporta. Hindi nagdi-diagnose ng autism."),
   education: l("Provides learning support. Does not diagnose autism.", "Nagbibigay ng suporta sa pagkatuto. Hindi nagdi-diagnose ng autism."),
 };

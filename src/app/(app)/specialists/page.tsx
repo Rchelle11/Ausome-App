@@ -56,7 +56,7 @@ export default async function SpecialistsHome() {
         <div className="grid gap-3 sm:grid-cols-2">
           {categories.map((c) => (
             <ModuleCard key={c.id} href={`/specialists/search?category=${c.slug}`} icon={c.emoji}
-              tone={c.autism_role === "diagnosis" ? "bg-lavender-soft" : c.autism_role === "assessment" ? "bg-sky" : c.autism_role === "therapy" ? "bg-sage" : "bg-pink"}
+              tone={c.autism_role === "diagnosis" ? "bg-lavender-soft" : c.autism_role === "assessment" || c.autism_role === "screening" ? "bg-sky" : c.autism_role === "therapy" ? "bg-sage" : "bg-pink"}
               title={fil ? c.name_fil : c.name_en}
               description={`${fil ? c.scope_fil : c.scope_en} ${ROLE_NOTE[c.autism_role][lang]}`}
               badge={c.autism_role === "diagnosis" ? <Badge tone="lavender">{fil ? "Nagdi-diagnose" : "Diagnoses"}</Badge> : undefined} />
@@ -74,7 +74,7 @@ export default async function SpecialistsHome() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <ModuleCard href="/development/prepare" icon="📝" tone="bg-cream" title={fil ? "Paghahanda sa unang konsultasyon" : "Preparing for your first visit"} description={fil ? "Ano ang dadalhin at itatanong" : "What to bring and what to ask"} />
-        <ModuleCard href="/pro" icon="💼" tone="bg-sky" title={mine ? (fil ? "Professional portal mo" : "Your professional portal") : (fil ? "Propesyonal ka ba?" : "Are you a professional?")}
+        <ModuleCard href={mine ? "/pro" : "/join"} icon="💼" tone="bg-sky" title={mine ? (fil ? "Professional portal mo" : "Your professional portal") : (fil ? "Propesyonal ka ba?" : "Are you a professional?")}
           description={mine ? (fil ? "Pamahalaan ang listing at mga request" : "Manage your listing and requests") : (fil ? "Gumawa ng listing at ipa-verify ang licence mo" : "Create a listing and get your licence verified")} />
       </div>
       <p className="mt-6 text-xs text-muted">{fil

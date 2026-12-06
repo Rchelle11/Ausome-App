@@ -9,6 +9,7 @@ import { PhotoUploader } from "@/components/children/PhotoUploader";
 import { Sharing } from "@/components/children/Sharing";
 import { RecordManager } from "@/components/records/RecordManager";
 import { Badge } from "@/components/ui";
+import { Conditions, type ConditionRow } from "@/components/children/Conditions";
 import { DeleteChild } from "./DeleteChild";
 
 export const metadata = { title: "Child profile" };
@@ -16,18 +17,21 @@ export const metadata = { title: "Child profile" };
 export default async function ChildPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
   const { tab } = await searchParams;
-  const { supabase, user } = await getSession();
+  const { supabase, user, profile } = await getSession();
+  const lang = profile.language;
   const { data } = await supabase.from("child_profiles").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const child = data as Child;
   const isOwner = child.owner_id === user.id;
-  const [prefs, medical, perms, photo, editProfile, editHealth] = await Promise.all([
+  const [prefs, medical, perms, photo, editProfile, editHealth, conditions, docs] = await Promise.all([
     supabase.from("child_preferences").select("id,kind,category,value").eq("child_id", id).order("created_at"),
     supabase.from("child_medical_records").select("*").eq("child_id", id).order("created_at", { ascending: false }),
     isOwner ? supabase.from("caregiver_permissions").select("*").eq("child_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     signedUrl(child.photo_path),
     canEdit(child, "profile"),
     canEdit(child, "health"),
+    supabase.from("child_diagnosis_profiles").select("id,condition,other_label,info_status,assessment_date,professional_name,clinic_name,notes,document_id,document:uploaded_documents(file_name)").eq("child_id", id).order("created_at"),
+    supabase.from("uploaded_documents").select("id,file_name").eq("child_id", id).order("created_at", { ascending: false }).limit(100),
   ]);
   const p = prefs.data ?? [];
 
@@ -37,6 +41,7 @@ export default async function ChildPage({ params, searchParams }: { params: Prom
         {(["communication_abilities", "developmental_history", "developmental_goals", "current_therapies", "parent_notes"] as const).map((k) => child[k] && <div key={k}><p className="text-xs text-muted">{k.replace(/_/g, " ")}</p><p className="whitespace-pre-wrap">{child[k]}</p></div>)}
       </div>
     ) },
+    { value: "conditions", label: lang === "fil" ? "Mga kondisyon" : "Conditions", content: <Conditions childId={id} lang={lang} canEdit={editProfile} rows={(conditions.data ?? []) as unknown as ConditionRow[]} docs={docs.data ?? []} legacy={child.reported_diagnosis} /> },
     { value: "likes", label: "Likes", content: <PreferenceGroup kind="like" childId={id} prefs={p} canEdit={editProfile} /> },
     { value: "dislikes", label: "Dislikes & sensitivities", content: <PreferenceGroup kind="dislike" childId={id} prefs={p} canEdit={editProfile} /> },
     { value: "helps", label: "What helps", content: <PreferenceGroup kind="helps" childId={id} prefs={p} canEdit={editProfile} /> },

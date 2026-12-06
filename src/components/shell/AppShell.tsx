@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Briefcase, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Shield, X } from "lucide-react";
-import { BOTTOM_NAV, NAV_GROUPS } from "./nav";
+import { HELP_NAV, NAV_GROUPS, PRIMARY_NAV, type NavItem } from "./nav";
 import { Icon } from "./Icon";
 import { getDict, type Lang } from "@/lib/i18n";
 import { selectChild } from "@/lib/actions/records";
@@ -76,7 +76,22 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
   useEffect(() => { setCollapsed(localStorage.getItem("ls_sidebar") === "collapsed"); }, []);
   const toggleSidebar = () => setCollapsed((c) => { localStorage.setItem("ls_sidebar", c ? "open" : "collapsed"); return !c; });
   useEffect(() => { setMore(false); }, [path]);
+  const [moreOpen, setMoreOpen] = useState(true);
+  useEffect(() => { setMoreOpen(localStorage.getItem("ls_more") !== "closed"); }, []);
+  const toggleMore = () => setMoreOpen((o) => { localStorage.setItem("ls_more", o ? "closed" : "open"); return !o; });
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
+  const isHubActive = (n: NavItem) => isActive(n.href) || (n.match ?? []).some(isActive);
+
+  const sideLink = (n: NavItem, active: boolean) => (
+    <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} title={collapsed ? d[n.key] : undefined}
+      className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-200",
+        collapsed && "justify-center px-0",
+        active ? "bg-lavender text-white shadow-sm"
+          : n.highlight ? "bg-lavender-soft font-semibold text-lavender-dark hover:bg-[#e5dcf3]"
+          : "text-ink hover:bg-lavender-soft")}>
+      <Icon name={n.icon} className="h-[18px] w-[18px] shrink-0" /><span className={cn(collapsed && "sr-only")}>{d[n.key]}</span>
+    </Link>
+  );
 
   const signOut = async () => {
     await createClient().auth.signOut();
@@ -98,23 +113,31 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
         </div>
         {!collapsed && <div className="mt-5"><ChildSwitcher items={items} activeId={activeId} /></div>}
         <nav className="mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1" aria-label="Main">
-          {NAV_GROUPS.map((g, gi) => (
-            <div key={gi}>
-              {groupTitle(g) && (collapsed ? <hr className="mx-2 mb-2 border-line" /> : <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted">{groupTitle(g)}</p>)}
-              <div className="space-y-0.5">
-                {g.items.map((n) => (
-                  <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined} title={collapsed ? d[n.key] : undefined}
-                    className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-200",
-                      collapsed && "justify-center px-0",
-                      isActive(n.href) ? "bg-lavender text-white shadow-sm"
-                        : n.highlight ? "bg-lavender-soft font-semibold text-lavender-dark hover:bg-[#e5dcf3]"
-                        : "text-ink hover:bg-lavender-soft")}>
-                    <Icon name={n.icon} className="h-[18px] w-[18px] shrink-0" /><span className={cn(collapsed && "sr-only")}>{d[n.key]}</span>
-                  </Link>
-                ))}
+          <div className="space-y-0.5">
+            {PRIMARY_NAV.map((n) => sideLink(n, isHubActive(n)))}
+          </div>
+          <div>{sideLink(HELP_NAV, isActive(HELP_NAV.href))}</div>
+          <div>
+            {collapsed ? <hr className="mx-2 mb-2 border-line" /> : (
+              <button type="button" onClick={toggleMore} aria-expanded={moreOpen}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted hover:bg-lavender-soft">
+                {d.groupMore}<ChevronDown className={cn("h-4 w-4 transition-transform", moreOpen && "rotate-180")} />
+              </button>
+            )}
+            {(moreOpen || collapsed) && (
+              <div className="mt-1 space-y-3">
+                {NAV_GROUPS.map((g, gi) => {
+                  const items = g.items.filter((n) => n.href !== HELP_NAV.href);
+                  return (
+                    <div key={gi}>
+                      {groupTitle(g) && !collapsed && <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wide text-muted/80">{groupTitle(g)}</p>}
+                      <div className="space-y-0.5">{items.map((n) => sideLink(n, isActive(n.href)))}</div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          ))}
+            )}
+          </div>
           {(isPro || isAdmin) && <hr className="mx-2 border-line" />}
           {isPro && (
             <Link href="/pro" aria-current={isActive("/pro") ? "page" : undefined} title={collapsed ? d.proPortal : undefined} className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors", collapsed && "justify-center px-0", isActive("/pro") ? "bg-lavender text-white" : "text-ink hover:bg-lavender-soft")}><Briefcase className="h-[18px] w-[18px] shrink-0" /><span className={cn(collapsed && "sr-only")}>{d.proPortal}</span></Link>
@@ -133,37 +156,35 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-cream/90 px-3 py-2 backdrop-blur lg:hidden">
         <Logo className="shrink-0 [&>span:last-child]:hidden sm:[&>span:last-child]:inline" />
         <div className="min-w-0 flex-1"><ChildSwitcher items={items} activeId={activeId} compact /></div>
+        <Link href={HELP_NAV.href} aria-current={isActive(HELP_NAV.href) ? "page" : undefined}
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-lavender-strong px-3 text-sm font-bold text-white shadow-sm active:scale-95">
+          <Icon name={HELP_NAV.icon} className="h-4 w-4" />{d.helpShort}
+        </Link>
       </header>
 
       <main id="main" className="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
 
-      {/* Mobile bottom nav: Home, Journal, big Help, For You, Menu */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary">
-        {BOTTOM_NAV.map((n) => n.highlight ? (
-          <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
-            className="flex min-h-16 flex-col items-center justify-end gap-1 pb-1.5 text-[11px] font-bold text-lavender-dark transition-transform active:scale-95">
-            <span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-lavender-strong text-white shadow-lg ring-4 ring-white"><Icon name={n.icon} className="h-7 w-7" /></span>
-            {d[n.key]}
-          </Link>
-        ) : (
-          <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
-            className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-transform active:scale-95", isActive(n.href) ? "text-lavender-dark" : "text-muted")}>
-            <span className={cn("flex h-8 w-12 items-center justify-center rounded-full", isActive(n.href) && "bg-lavender-soft")}><Icon name={n.icon} className="h-5 w-5" /></span>
+      {/* Mobile bottom nav: the five main places, then More */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary">
+        {PRIMARY_NAV.map((n) => (
+          <Link key={n.href} href={n.href} aria-current={isHubActive(n) ? "page" : undefined}
+            className={cn("flex min-h-16 flex-col items-center justify-center gap-1 px-0.5 text-center text-[10.5px] font-medium leading-tight transition-transform active:scale-95", isHubActive(n) ? "text-lavender-dark" : "text-muted")}>
+            <span className={cn("flex h-8 w-11 items-center justify-center rounded-full", isHubActive(n) && "bg-lavender-soft")}><Icon name={n.icon} className="h-5 w-5" /></span>
             {d[n.key]}
           </Link>
         ))}
         <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog"
-          className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium", more ? "text-lavender-dark" : "text-muted")}>
-          <span className="flex h-8 w-12 items-center justify-center rounded-full"><Menu className="h-5 w-5" /></span>
-          {d.menu}
+          className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", more ? "text-lavender-dark" : "text-muted")}>
+          <span className="flex h-8 w-11 items-center justify-center rounded-full"><Menu className="h-5 w-5" /></span>
+          {d.more}
         </button>
       </nav>
 
       {/* Full menu (mobile), grouped by what the parent needs */}
       {more && (
         <div className="fixed inset-0 z-50 bg-ink/40 lg:hidden" onClick={() => setMore(false)}>
-          <div className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-3xl bg-white p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={d.menu}>
-            <div className="mb-3 flex items-center justify-between"><p className="h2">{d.menu}</p><button className="btn-ghost h-10 w-10 px-0" onClick={() => setMore(false)} aria-label="Close"><X className="h-5 w-5" /></button></div>
+          <div className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-3xl bg-white p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={d.more}>
+            <div className="mb-3 flex items-center justify-between"><p className="h2">{d.more}</p><button className="btn-ghost h-10 w-10 px-0" onClick={() => setMore(false)} aria-label="Close"><X className="h-5 w-5" /></button></div>
             <div className="space-y-5">
               {NAV_GROUPS.filter((g) => g.key).map((g, gi) => (
                 <section key={gi}>

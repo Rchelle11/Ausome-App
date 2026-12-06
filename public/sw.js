@@ -1,6 +1,6 @@
 // LittleSteps service worker: caches the app shell and static assets only.
 // Child data and API responses are never cached (they are private and must stay fresh).
-const VERSION = "ls-v1";
+const VERSION = "ls-v2";
 const STATIC = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {

@@ -1,19 +1,30 @@
 import type { DictKey } from "@/lib/i18n";
 
-export type NavItem = { href: string; key: DictKey; icon: string; highlight?: boolean };
+export type NavItem = { href: string; key: DictKey; icon: string; highlight?: boolean; match?: string[] };
 export type NavGroup = { key: DictKey | null; items: NavItem[] };
 
 /**
- * The menu is organised around what a parent needs, in order:
- * help in a hard moment first, then everyday tracking, then growth,
- * then support for the parent, then account settings.
+ * Main destinations, shown first on desktop and as the phone bottom bar.
+ * `match` lists the pages that belong to a hub, so the hub stays highlighted there.
  */
+export const PRIMARY_NAV: NavItem[] = [
+  { href: "/dashboard", key: "home", icon: "Home" },
+  { href: "/my-child", key: "myChild", icon: "Baby",
+    match: ["/children", "/tracker", "/development", "/milestones", "/communication", "/sensory", "/feeding", "/sleep-health", "/therapy", "/reports"] },
+  { href: "/activities", key: "activities", icon: "Puzzle", match: ["/routines", "/learning", "/daily-living", "/emotions"] },
+  { href: "/community", key: "communityShort", icon: "Users" },
+  { href: "/specialists", key: "specialistsShort", icon: "UserSearch" },
+];
+
+/** Help in a hard moment stays one tap away on every screen. */
+export const HELP_NAV: NavItem = { href: "/help-now", key: "helpNow", icon: "Compass", highlight: true };
+
+/** Everything else, grouped by what a parent needs. Shown under "More". */
 export const NAV_GROUPS: NavGroup[] = [
-  { key: null, items: [{ href: "/dashboard", key: "home", icon: "Home" }] },
   {
     key: "groupHard",
     items: [
-      { href: "/help-now", key: "helpNow", icon: "Compass", highlight: true },
+      HELP_NAV,
       { href: "/calmsteps", key: "calmsteps", icon: "Heart" },
       { href: "/assistant", key: "assistant", icon: "Bot" },
     ],
@@ -38,14 +49,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/daily-living", key: "dailyLiving", icon: "Shirt" },
       { href: "/learning", key: "learning", icon: "Puzzle" },
       { href: "/therapy", key: "therapy", icon: "Stethoscope" },
-      { href: "/specialists", key: "specialists", icon: "UserSearch" },
     ],
   },
   {
     key: "groupYou",
     items: [
       { href: "/for-you", key: "forYou", icon: "HeartHandshake" },
-      { href: "/community", key: "community", icon: "Users" },
       { href: "/learn", key: "learn", icon: "BookOpen" },
       { href: "/reports", key: "reports", icon: "FileText" },
     ],
@@ -59,12 +68,4 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
-
-/** Phone bottom bar. The centre item is the big "What to do?" button; the last slot opens the full grouped menu. */
-export const BOTTOM_NAV: NavItem[] = [
-  { href: "/dashboard", key: "home", icon: "Home" },
-  { href: "/tracker", key: "journal", icon: "ClipboardList" },
-  { href: "/help-now", key: "helpShort", icon: "Compass", highlight: true },
-  { href: "/for-you", key: "forYou", icon: "HeartHandshake" },
-];
+export const NAV: NavItem[] = [...PRIMARY_NAV, ...NAV_GROUPS.flatMap((g) => g.items)];

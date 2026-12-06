@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { getCategories, photoUrls } from "@/lib/specialists/data";
 import { CONCERNS, CREDENTIAL_TYPES, feeRange, recordLabel, regionName, REQUEST_STATUS, SERVICES, VERIFY_STATUS, WEEKDAYS } from "@/lib/specialists/text";
@@ -31,18 +32,7 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
     practice: t("Clinics & services", "Clinic at serbisyo"), requests: t("Requests", "Mga request"), shares: t("Shared records", "Shared records"),
   };
 
-  if (!sp) {
-    return (
-      <div className="mx-auto max-w-3xl">
-        <h1 className="h1">💼 {t("Professional portal", "Professional portal")}</h1>
-        <p className="mt-1 text-sm text-muted">{t("Create your listing for the LittleSteps specialist directory. Parents see it only after our team checks your licence.", "Gumawa ng listing para sa LittleSteps directory. Makikita lang ito ng magulang kapag nasuri na ang licence mo.")}</p>
-        <ol className="my-4 grid gap-2 sm:grid-cols-3">
-          {[t("1. Fill in your profile", "1. Punan ang profile"), t("2. Add your PRC licence", "2. Idagdag ang PRC licence"), t("3. Submit for verification", "3. Ipasa para sa verification")].map((s) => <li key={s} className="rounded-2xl bg-lavender-soft p-3 text-sm font-medium">{s}</li>)}
-        </ol>
-        <div className="card"><ListingForm lang={lang} categories={catOptions} initial={null} verified={false} /></div>
-      </div>
-    );
-  }
+  if (!sp) redirect("/pro/register");
 
   const [{ data: creds }, { data: clinics }, { data: services }, { data: hours }, { data: requests }, { data: shares }, { data: log }, urls] = await Promise.all([
     supabase.from("specialist_credentials").select("id,credential_type,title,issuing_body,credential_number,issued_on,expires_on,document_path,is_primary,status,review_notes").eq("specialist_id", sp.id).order("is_primary", { ascending: false }),
@@ -63,12 +53,12 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
   });
   const st = VERIFY_STATUS[sp.status];
   const hasPrimary = credList.some((c) => c.is_primary);
-  const canSubmit = ["draft", "rejected", "expired", "under_review"].includes(sp.status) && hasPrimary;
+  const canSubmit = ["draft", "rejected", "expired", "under_review", "needs_info"].includes(sp.status) && hasPrimary;
   const openRequests = (requests ?? []).filter((r) => ["sent", "seen"].includes(r.status));
   const now = Date.now();
   const activeShares = (shares ?? []).filter((s) => s.status === "active" && Date.parse(s.expires_at) > now);
   const initial: ListingValues = {
-    category_id: sp.category_id, full_name: sp.full_name, credentials_suffix: sp.credentials_suffix, bio: sp.bio, scope_of_practice: sp.scope_of_practice,
+    category_id: sp.category_id, full_name: sp.full_name, credentials_suffix: sp.credentials_suffix, professional_title: sp.professional_title, bio: sp.bio, scope_of_practice: sp.scope_of_practice,
     training: sp.training, autism_experience: sp.autism_experience, focus_areas: sp.focus_areas, languages: sp.languages, offers_in_person: sp.offers_in_person,
     offers_online: sp.offers_online, contact_phone: sp.contact_phone, contact_email: sp.contact_email, website: sp.website, booking_method: sp.booking_method,
     booking_url: sp.booking_url, booking_notes: sp.booking_notes, fee_min: sp.fee_min, fee_max: sp.fee_max, fee_notes: sp.fee_notes,
@@ -96,6 +86,13 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
 
       {tab === "overview" && (
         <div className="space-y-4">
+          {["draft", "needs_info", "rejected"].includes(sp.status) && (
+            <Link href="/pro/register" className="card-interactive flex items-center justify-between gap-3 bg-lavender-soft/60 p-4">
+              <span><span className="block font-semibold">{t("Continue your registration", "Ituloy ang registration")}</span>
+                <span className="text-sm text-muted">{t("Step", "Hakbang")} {sp.registration_step} / 5</span></span>
+              <span aria-hidden>→</span>
+            </Link>
+          )}
           {sp.status_note && <Alert tone={sp.status === "verified" ? "success" : "warn"} title={t("Note from the verification team", "Tala mula sa verification team")}>{sp.status_note}</Alert>}
           <div className="card">
             <h2 className="h2 mb-3">{t("Verification checklist", "Checklist ng verification")}</h2>

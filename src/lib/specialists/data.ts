@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 
 export type Category = {
   id: string; slug: string; position: number; emoji: string; name_en: string; name_fil: string;
-  autism_role: "diagnosis" | "assessment" | "therapy" | "education"; scope_en: string; scope_fil: string; credential_hint?: string;
+  autism_role: "diagnosis" | "assessment" | "screening" | "therapy" | "education"; scope_en: string; scope_fil: string; credential_hint?: string;
 };
 
 export type ListingCard = {

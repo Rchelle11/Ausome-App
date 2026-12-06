@@ -284,6 +284,7 @@ const listingSchema = z.object({
   category_id: uuid,
   full_name: z.string().trim().min(3, "Full name: at least 3 characters").max(120),
   credentials_suffix: opt(60),
+  professional_title: opt(80),
   bio: opt(2000),
   scope_of_practice: opt(2000),
   training: opt(2000),
@@ -319,6 +320,19 @@ export async function saveListing(input: z.input<typeof listingSchema>): Promise
   if (res.error) return { ok: false, error: friendly(res.error.message, c.fil) };
   done();
   return { ok: true, data: { id: res.data.id } };
+}
+
+/** Records how far a professional got in the registration wizard (never goes backwards). */
+export async function setRegistrationStep(step: number): Promise<ActionResult> {
+  const c = await ctx(); if (!c) return NOT_SIGNED_IN;
+  const n = Math.min(5, Math.max(1, Math.floor(step)));
+  const { data: sp } = await c.supabase.from("specialists").select("id,registration_step").eq("user_id", c.user.id).maybeSingle();
+  if (!sp) return { ok: false, error: "No listing yet" };
+  if (n > sp.registration_step) {
+    const { error } = await c.supabase.from("specialists").update({ registration_step: n }).eq("id", sp.id);
+    if (error) return { ok: false, error: friendly(error.message, c.fil) };
+  }
+  return { ok: true };
 }
 
 export async function setListingPhoto(specialistId: string, path: string | null): Promise<ActionResult> {

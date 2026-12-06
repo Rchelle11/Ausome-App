@@ -9,7 +9,7 @@ import type { Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   credentialDocumentUrl, deleteClinic, deleteCredential, deleteHours, deleteService, openSharedDocument, respondToRequest,
-  saveClinic, saveCredential, saveHours, saveListing, saveService, setListingPhoto, submitListing,
+  saveClinic, saveCredential, saveHours, saveListing, saveService, setListingPhoto, setRegistrationStep, submitListing,
 } from "@/lib/actions/specialists";
 import { CREDENTIAL_TYPES, FOCUS_AREAS, LANGUAGES, PAYMENTS, REGIONS, SERVICES, SERVICES_FOR_ROLE, WEEKDAYS } from "@/lib/specialists/text";
 
@@ -58,14 +58,24 @@ async function uploadTo(bucket: string, folder: string, file: File, max: number)
 // Listing profile
 // ---------------------------------------------------------------------------
 export type ListingValues = {
-  category_id: string; full_name: string; credentials_suffix: string | null; bio: string | null; scope_of_practice: string | null; training: string | null;
+  category_id: string; full_name: string; credentials_suffix: string | null; professional_title: string | null; bio: string | null; scope_of_practice: string | null; training: string | null;
   autism_experience: string | null; focus_areas: string[]; languages: string[]; offers_in_person: boolean; offers_online: boolean;
   contact_phone: string | null; contact_email: string | null; website: string | null; booking_method: string | null; booking_url: string | null;
   booking_notes: string | null; fee_min: number | null; fee_max: number | null; fee_notes: string | null; payment_options: string[];
   accepts_app_requests: boolean; accepts_record_sharing: boolean;
 };
 
-export function ListingForm({ lang, categories, initial, verified }: { lang: Lang; categories: { id: string; label: string }[]; initial: ListingValues | null; verified: boolean }) {
+export type ListingSection = "identity" | "practice" | "contact" | "fees";
+
+/**
+ * The listing form. `sections` limits what is shown (the registration wizard shows a few at a time);
+ * hidden sections stay in the form so their saved values are submitted unchanged.
+ */
+export function ListingForm({ lang, categories, initial, verified, sections, step, next, submitLabel }: {
+  lang: Lang; categories: { id: string; label: string }[]; initial: ListingValues | null; verified: boolean;
+  sections?: ListingSection[]; step?: number; next?: string; submitLabel?: string;
+}) {
+  const show = (k: ListingSection) => !sections || sections.includes(k);
   const fil = lang === "fil";
   const t = (en: string, f: string) => (fil ? f : en);
   const toast = useToast();
@@ -82,7 +92,7 @@ export function ListingForm({ lang, categories, initial, verified }: { lang: Lan
       const f = new FormData(e.currentTarget);
       setBusy(true); setError(null);
       const r = await saveListing({
-        category_id: val(f, "category_id"), full_name: val(f, "full_name"), credentials_suffix: val(f, "credentials_suffix"),
+        category_id: val(f, "category_id"), full_name: val(f, "full_name"), credentials_suffix: val(f, "credentials_suffix"), professional_title: val(f, "professional_title"),
         bio: val(f, "bio"), scope_of_practice: val(f, "scope_of_practice"), training: val(f, "training"), autism_experience: val(f, "autism_experience"),
         focus_areas: focus as never, languages: langs as never, offers_in_person: f.get("offers_in_person") === "on", offers_online: f.get("offers_online") === "on",
         contact_phone: val(f, "contact_phone"), contact_email: val(f, "contact_email"), website: val(f, "website"),
@@ -90,13 +100,14 @@ export function ListingForm({ lang, categories, initial, verified }: { lang: Lan
         fee_min: num(f, "fee_min"), fee_max: num(f, "fee_max"), fee_notes: val(f, "fee_notes"), payment_options: pay as never,
         accepts_app_requests: f.get("accepts_app_requests") === "on", accepts_record_sharing: f.get("accepts_record_sharing") === "on",
       });
+      if (!r.ok) { setBusy(false); setError(r.error); return; }
+      if (step) await setRegistrationStep(step + 1);
       setBusy(false);
-      if (!r.ok) { setError(r.error); return; }
-      toast(t("Profile saved", "Na-save ang profile"));
-      router.refresh();
+      toast(t("Saved", "Na-save"));
+      if (next) router.push(next); else router.refresh();
     }}>
       {verified && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("Changing your name, profession or credentials suffix takes the listing back to review. Changing fees or payment options clears their verified mark.", "Kapag binago ang pangalan, propesyon o credentials suffix, babalik sa review ang listing. Kapag binago ang bayad o payment options, mawawala ang verified mark nito.")}</p>}
-      <fieldset className="grid gap-3 sm:grid-cols-2">
+      <fieldset className={cn("grid gap-3 sm:grid-cols-2", !show("identity") && "hidden")}>
         <legend className="h2 mb-2">{t("Identity", "Pagkakakilanlan")}</legend>
         <div className="sm:col-span-2"><label className="label" htmlFor="l-cat">{t("Profession", "Propesyon")}</label>
           <select id="l-cat" name="category_id" className="input" required defaultValue={v?.category_id ?? ""}>
@@ -105,9 +116,10 @@ export function ListingForm({ lang, categories, initial, verified }: { lang: Lan
           </select></div>
         <div><label className="label" htmlFor="l-name">{t("Full name as on your licence", "Buong pangalan ayon sa licence")}</label><input id="l-name" name="full_name" className="input" required minLength={3} maxLength={120} defaultValue={v?.full_name ?? ""} /></div>
         <div><label className="label" htmlFor="l-suf">{t("Credentials (e.g. MD, FPPS)", "Credentials (hal. MD, FPPS)")}</label><input id="l-suf" name="credentials_suffix" className="input" maxLength={60} defaultValue={v?.credentials_suffix ?? ""} /></div>
+        <div className="sm:col-span-2"><label className="label" htmlFor="l-title">{t("Professional title (e.g. Developmental Pediatrician, Licensed Speech Therapist)", "Professional title (hal. Developmental Pediatrician, Licensed Speech Therapist)")}</label><input id="l-title" name="professional_title" className="input" maxLength={80} defaultValue={v?.professional_title ?? ""} /></div>
       </fieldset>
 
-      <fieldset className="space-y-3">
+      <fieldset className={cn("space-y-3", !show("practice") && "hidden")}>
         <legend className="h2 mb-2">{t("About your practice", "Tungkol sa praktis")}</legend>
         <div><label className="label" htmlFor="l-bio">{t("Short bio", "Maikling bio")}</label><textarea id="l-bio" name="bio" className="input min-h-24" maxLength={2000} defaultValue={v?.bio ?? ""} /></div>
         <div><label className="label" htmlFor="l-scope">{t("Scope of practice", "Saklaw ng praktis")}</label><textarea id="l-scope" name="scope_of_practice" className="input min-h-20" maxLength={2000} defaultValue={v?.scope_of_practice ?? ""} /></div>
@@ -121,7 +133,7 @@ export function ListingForm({ lang, categories, initial, verified }: { lang: Lan
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-3 sm:grid-cols-2">
+      <fieldset className={cn("grid gap-3 sm:grid-cols-2", !show("contact") && "hidden")}>
         <legend className="h2 mb-2">{t("Contact & booking", "Contact at booking")}</legend>
         <div><label className="label" htmlFor="l-ph">{t("Clinic phone", "Telepono ng clinic")}</label><input id="l-ph" name="contact_phone" type="tel" className="input" maxLength={40} defaultValue={v?.contact_phone ?? ""} /></div>
         <div><label className="label" htmlFor="l-em">{t("Clinic email", "Email ng clinic")}</label><input id="l-em" name="contact_email" type="email" className="input" maxLength={160} defaultValue={v?.contact_email ?? ""} /></div>
@@ -138,7 +150,7 @@ export function ListingForm({ lang, categories, initial, verified }: { lang: Lan
         <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="accepts_record_sharing" defaultChecked={v?.accepts_record_sharing ?? false} className="h-4 w-4 accent-[var(--color-lavender-strong)]" />{t("Accept records that parents choose to share with me", "Tumanggap ng mga record na pinili ng magulang na ibahagi")}</label>
       </fieldset>
 
-      <fieldset className="grid gap-3 sm:grid-cols-3">
+      <fieldset className={cn("grid gap-3 sm:grid-cols-3", !show("fees") && "hidden")}>
         <legend className="h2 mb-1">{t("Fees", "Bayad")}</legend>
         <p className="text-xs text-muted sm:col-span-3">{t("Shown to parents only after our team checks them with your clinic.", "Ipapakita lang sa magulang kapag nasuri na ng team namin sa clinic mo.")}</p>
         <div><label className="label" htmlFor="l-fmin">{t("Consultation fee from (₱)", "Bayad mula (₱)")}</label><input id="l-fmin" name="fee_min" type="number" min={0} step={1} className="input" defaultValue={v?.fee_min ?? ""} /></div>
@@ -147,7 +159,7 @@ export function ListingForm({ lang, categories, initial, verified }: { lang: Lan
         <div className="sm:col-span-3"><p className="label">{t("Payment options", "Paraan ng bayad")}</p><Toggles name="payment" options={Object.entries(PAYMENTS).map(([k, l]) => ({ key: k, label: l }))} value={pay} onChange={setPay} /></div>
       </fieldset>
       <Err e={error} />
-      <Button type="submit" loading={busy}>{t("Save profile", "I-save ang profile")}</Button>
+      <Button type="submit" loading={busy}>{submitLabel ?? t("Save profile", "I-save ang profile")}</Button>
     </form>
   );
 }
@@ -175,6 +187,17 @@ export function PhotoUpload({ lang, specialistId, hasPhoto }: { lang: Lang; spec
       </label>
       {hasPhoto && <Button variant="ghost" onClick={async () => { const r = await setListingPhoto(specialistId, null); if (r.ok) router.refresh(); }}>{fil ? "Alisin" : "Remove"}</Button>}
     </div>
+  );
+}
+
+/** "Continue" in the registration wizard for steps that save as you go. Records progress, then moves on. */
+export function StepContinue({ lang, step, next }: { lang: Lang; step: number; next: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button loading={busy} onClick={async () => { setBusy(true); await setRegistrationStep(step + 1); router.push(next); }}>
+      {lang === "fil" ? "Magpatuloy" : "Continue"}
+    </Button>
   );
 }
 

@@ -524,6 +524,21 @@ end $$;
 insert into public.child_record_shares (id, child_id, specialist_id, child_label, expires_at, records_from)
   values ('aaaaaaaa-0000-0000-0000-0000000000d1', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'Ami', now() + interval '30 days', current_date - 365);
 insert into public.shared_record_permissions (share_id, record_type) values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'milestones');
+-- Condition records: parent-entered, child-scoped
+insert into public.child_diagnosis_profiles (child_id, condition, info_status, professional_name, source)
+  values ('11111111-1111-1111-1111-111111111111', 'asd', 'under_assessment', 'Dr. Sample', 'parent');
+select pg_temp.assert((select source from public.child_diagnosis_profiles where child_id = '11111111-1111-1111-1111-111111111111' and condition = 'asd') = 'parent', 'condition records are always parent-entered');
+do $$ begin
+  insert into public.child_diagnosis_profiles (child_id, condition, info_status) values ('11111111-1111-1111-1111-111111111111', 'asd', 'diagnosed');
+  raise exception 'expected error';
+exception when unique_violation then raise notice 'ok - one record per condition per child';
+end $$;
+do $$ begin
+  insert into public.child_diagnosis_profiles (child_id, condition, info_status) values ('11111111-1111-1111-1111-111111111111', 'other', 'parent_concern');
+  raise exception 'expected error';
+exception when check_violation then raise notice 'ok - "other" needs a label';
+end $$;
+insert into public.shared_record_permissions (share_id, record_type) values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'profile_summary');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 do $$ begin
   insert into public.child_record_shares (child_id, specialist_id, child_label, expires_at) values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'X', now() + interval '1 day');
@@ -534,6 +549,8 @@ exception when others then
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
 select pg_temp.assert(jsonb_array_length(public.specialist_shared_records('aaaaaaaa-0000-0000-0000-0000000000d1', 'milestones') -> 'milestones') = 1, 'professional reads shared milestones');
+select pg_temp.assert(jsonb_array_length(public.specialist_shared_records('aaaaaaaa-0000-0000-0000-0000000000d1', 'profile_summary') -> 'conditions') = 1, 'shared profile summary includes parent-entered conditions');
+select pg_temp.assert((select count(*) from public.child_diagnosis_profiles) = 0, 'professional cannot read condition records directly');
 do $$ begin
   perform public.specialist_shared_records('aaaaaaaa-0000-0000-0000-0000000000d1', 'feeding');
   raise exception 'expected error';
@@ -553,7 +570,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.co
 update public.professional_notes set shared_with_parent = true where id = 'aaaaaaaa-0000-0000-0000-0000000000f1';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
 select pg_temp.assert((select count(*) from public.professional_notes) = 1, 'parent sees notes the professional shared');
-select pg_temp.assert((select count(*) from public.professional_access_logs where action = 'view') = 1
+select pg_temp.assert((select count(*) from public.professional_access_logs where action = 'view') = 2
   and (select count(*) from public.professional_access_logs where action like 'note_%') = 2, 'every professional access is logged for the parent');
 update public.child_record_shares set status = 'revoked' where id = 'aaaaaaaa-0000-0000-0000-0000000000d1';
 update public.child_record_shares set status = 'active' where id = 'aaaaaaaa-0000-0000-0000-0000000000d1';
@@ -591,6 +608,21 @@ select pg_temp.assert((select count(*) from public.specialists) = 0, 'expired li
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
 select pg_temp.assert(public.specialist_check_expiry() = 1, 'expiry check marks expired credentials');
 select pg_temp.assert((select status from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'expired', 'listing status becomes expired');
+
+-- Condition records: other parents see nothing; edits keep the child fixed
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.child_diagnosis_profiles) = 0, 'other parents cannot see condition records');
+do $$ begin
+  insert into public.child_diagnosis_profiles (child_id, condition, info_status) values ('11111111-1111-1111-1111-111111111111', 'adhd', 'diagnosed');
+  raise exception 'expected error';
+exception when insufficient_privilege then raise notice 'ok - other parents cannot add condition records';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+update public.child_diagnosis_profiles set info_status = 'diagnosed', child_id = (select id from public.child_profiles where owner_id = '00000000-0000-0000-0000-00000000000a' and id <> '11111111-1111-1111-1111-111111111111' limit 1)
+  where condition = 'asd';
+select pg_temp.assert((select child_id from public.child_diagnosis_profiles where condition = 'asd') = '11111111-1111-1111-1111-111111111111', 'condition record cannot be moved to another child');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select pg_temp.assert((select count(*) from public.audit_logs where table_name = 'child_diagnosis_profiles') >= 2, 'condition changes audited');
 
 reset role;
 \echo ALL RLS TESTS PASSED

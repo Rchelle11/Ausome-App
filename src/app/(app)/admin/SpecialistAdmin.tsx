@@ -50,7 +50,7 @@ export function ListingReview({ id }: { id: string }) {
     <form className="grid gap-2 sm:grid-cols-[12rem_1fr_auto]" onSubmit={(e) => { e.preventDefault(); run(() => reviewListing(id, status, notes), "Listing updated"); }}>
       <label className="sr-only" htmlFor={`ls-${id}`}>Listing decision</label>
       <select id={`ls-${id}`} className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="under_review">Under review</option><option value="verified">Verify & list</option><option value="rejected">Reject</option><option value="suspended">Pause listing</option>
+        <option value="under_review">Under review</option><option value="needs_info">Additional information required</option><option value="verified">Verify & list</option><option value="rejected">Reject</option><option value="suspended">Pause listing</option>
       </select>
       <label className="sr-only" htmlFor={`ln-${id}`}>Note to the professional</label>
       <input id={`ln-${id}`} className="input" required minLength={5} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Note shown to the professional" />
