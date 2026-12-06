@@ -11,10 +11,12 @@ import {
   ClinicActions, CredentialItemActions, DeleteHours, DeleteService, HoursForm, ListingForm, NewClinic, NewCredential, OpenReferral,
   PhotoUpload, RespondForm, ServiceForm, SubmitListingButton, type ClinicRow, type CredentialRow, type ListingValues,
 } from "./ProClient";
+import { BlockedDatesEditor, BookingSettingsForm, BreaksEditor, type BookingSettings } from "./ScheduleClient";
+import { BookingCard, type BookingRow } from "@/components/booking/BookingCard";
 
 export const metadata = { title: "Professional portal" };
 
-const TABS = ["overview", "profile", "credentials", "practice", "requests", "shares"] as const;
+const TABS = ["overview", "bookings", "schedule", "profile", "credentials", "practice", "requests", "shares"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function ProPortal({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -28,13 +30,13 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
   const tab: Tab = sp && TABS.includes(raw as Tab) ? (raw as Tab) : sp ? "overview" : "profile";
   const catOptions = categories.map((c) => ({ id: c.id, label: `${c.emoji} ${fil ? c.name_fil : c.name_en}` }));
   const labels: Record<Tab, string> = {
-    overview: t("Overview", "Buod"), profile: t("Profile", "Profile"), credentials: t("Credentials", "Credentials"),
+    overview: t("Overview", "Buod"), bookings: t("Bookings", "Mga booking"), schedule: t("Schedule", "Schedule"), profile: t("Profile", "Profile"), credentials: t("Credentials", "Credentials"),
     practice: t("Clinics & services", "Clinic at serbisyo"), requests: t("Requests", "Mga request"), shares: t("Shared records", "Shared records"),
   };
 
   if (!sp) redirect("/pro/register");
 
-  const [{ data: creds }, { data: clinics }, { data: services }, { data: hours }, { data: requests }, { data: shares }, { data: log }, urls] = await Promise.all([
+  const [{ data: creds }, { data: clinics }, { data: services }, { data: hours }, { data: requests }, { data: shares }, { data: log }, urls, { data: bset }, { data: breaks }, { data: blocked }, { data: bookingData }] = await Promise.all([
     supabase.from("specialist_credentials").select("id,credential_type,title,issuing_body,credential_number,issued_on,expires_on,document_path,is_primary,status,review_notes").eq("specialist_id", sp.id).order("is_primary", { ascending: false }),
     supabase.from("specialist_clinics").select("id,name,kind,role,phone,email,website,schedule_notes,verified_at,position,locations:clinic_locations(address_line,barangay,city,province,region,postal_code,latitude,longitude,maps_url,is_primary)").eq("specialist_id", sp.id).order("position"),
     supabase.from("specialist_services").select("id,service,description,mode,duration_min,fee_min,fee_max,fee_verified_at").eq("specialist_id", sp.id).order("created_at"),
@@ -43,7 +45,19 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
     supabase.from("child_record_shares").select("id,child_label,records_from,expires_at,status,last_accessed_at,message,created_at,perms:shared_record_permissions(record_type)").eq("specialist_id", sp.id).order("created_at", { ascending: false }),
     supabase.from("specialist_verifications").select("id,kind,status,notes,created_at").eq("specialist_id", sp.id).order("created_at", { ascending: false }).limit(20),
     photoUrls([sp.photo_path]),
+    supabase.from("specialist_booking_settings").select("*").eq("specialist_id", sp.id).maybeSingle(),
+    supabase.from("specialist_breaks").select("id,weekday,start_time,end_time,label").eq("specialist_id", sp.id).order("weekday", { nullsFirst: true }).order("start_time"),
+    supabase.from("specialist_blocked_dates").select("id,blocked_on,reason").eq("specialist_id", sp.id).gte("blocked_on", new Date(Date.now() - 86400000).toISOString().slice(0, 10)).order("blocked_on"),
+    supabase.from("appointment_bookings").select("id,status,mode,starts_at,ends_at,service,child_label,child_age_months,concerns,reason,proposed_starts_at,professional_message,parent_message,fee_quoted,specialist_id,clinic:specialist_clinics(name),referral:uploaded_documents(file_name)")
+      .eq("specialist_id", sp.id).gte("starts_at", new Date(Date.now() - 30 * 86400000).toISOString()).order("starts_at").limit(200),
   ]);
+  const bookingRows: BookingRow[] = (bookingData ?? []).map((b) => ({
+    ...b, clinic_name: (b.clinic as unknown as { name: string } | null)?.name ?? null, referral_name: (b.referral as unknown as { file_name: string } | null)?.file_name ?? null,
+  })) as unknown as BookingRow[];
+  const needsReply = bookingRows.filter((b) => ["pending", "reschedule_requested"].includes(b.status));
+  const upcomingBookings = bookingRows.filter((b) => b.status === "confirmed" && Date.parse(b.starts_at) >= Date.now() - 3600000);
+  const toClose = bookingRows.filter((b) => b.status === "confirmed" && Date.parse(b.starts_at) < Date.now() - 3600000);
+  const otherBookings = bookingRows.filter((b) => !needsReply.includes(b) && !upcomingBookings.includes(b) && !toClose.includes(b));
   const cat = categories.find((c) => c.id === sp.category_id);
   const credList = (creds ?? []) as CredentialRow[];
   const clinicRows: ClinicRow[] = (clinics ?? []).map((c) => {
@@ -79,7 +93,7 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
         {TABS.map((k) => (
           <Link key={k} href={`/pro?tab=${k}`} aria-current={tab === k ? "page" : undefined}
             className={cn("min-h-11 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-medium transition", tab === k ? "bg-lavender-strong text-white" : "bg-white text-ink hover:bg-lavender-soft")}>
-            {labels[k]}{k === "requests" && openRequests.length > 0 ? ` (${openRequests.length})` : ""}{k === "shares" && activeShares.length > 0 ? ` (${activeShares.length})` : ""}
+            {labels[k]}{k === "requests" && openRequests.length > 0 ? ` (${openRequests.length})` : ""}{k === "bookings" && needsReply.length > 0 ? ` (${needsReply.length})` : ""}{k === "shares" && activeShares.length > 0 ? ` (${activeShares.length})` : ""}
           </Link>
         ))}
       </nav>
@@ -114,7 +128,8 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
             </div>
             {sp.status === "pending" && <p className="mt-2 text-sm text-muted">{t("Our team will check your licence with the issuing body and may contact your clinic.", "Susuriin ng team namin ang licence mo at maaaring kontakin ang clinic mo.")}</p>}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Link href="/pro?tab=bookings" className="card-interactive p-4"><p className="text-2xl font-bold">{needsReply.length}</p><p className="text-sm text-muted">{t("Bookings to answer", "Mga booking na sasagutin")}</p></Link>
             <Link href="/pro?tab=requests" className="card-interactive p-4"><p className="text-2xl font-bold">{openRequests.length}</p><p className="text-sm text-muted">{t("Requests waiting for you", "Mga request na naghihintay")}</p></Link>
             <Link href="/pro?tab=shares" className="card-interactive p-4"><p className="text-2xl font-bold">{activeShares.length}</p><p className="text-sm text-muted">{t("Families sharing records with you", "Pamilyang nagbabahagi ng record")}</p></Link>
           </div>
@@ -123,6 +138,40 @@ export default async function ProPortal({ searchParams }: { searchParams: Promis
               <ul className="divide-y divide-line text-sm">{(log ?? []).map((l) => <li key={l.id} className="py-2"><span className="font-medium">{l.kind}</span> · {l.status}<span className="block text-xs text-muted">{formatDateTime(l.created_at)}{l.notes ? ` — ${l.notes}` : ""}</span></li>)}</ul>
             </div>
           )}
+        </div>
+      )}
+
+      {tab === "bookings" && (
+        <div className="space-y-6">
+          {!bset?.enabled && <Alert tone="info">{t("Online booking is off. Turn it on in the Schedule tab.", "Naka-off ang online booking. I-on sa Schedule tab.")} <Link className="link" href="/pro?tab=schedule">{t("Open schedule", "Buksan ang schedule")}</Link></Alert>}
+          {([
+            [t("Needs your reply", "Kailangan ng sagot mo"), needsReply],
+            [t("Upcoming", "Paparating"), upcomingBookings],
+            [t("Mark as completed or no show", "Markahang tapos o hindi dumating"), toClose],
+            [t("Other", "Iba pa"), otherBookings],
+          ] as const).map(([title, list]) => list.length > 0 && (
+            <section key={title}>
+              <h2 className="h2 mb-3">{title} ({list.length})</h2>
+              <div className="grid gap-3 lg:grid-cols-2">{list.map((b) => <BookingCard key={b.id} lang={lang} row={b} role="professional" />)}</div>
+            </section>
+          ))}
+          {bookingRows.length === 0 && <EmptyState icon="🗓️" title={t("No bookings yet", "Wala pang booking")} hint={t("When parents book a free time, it appears here for you to confirm.", "Lalabas dito ang mga booking ng magulang para kumpirmahin mo.")} />}
+        </div>
+      )}
+
+      {tab === "schedule" && (
+        <div className="space-y-4">
+          <section className="card"><h2 className="h2 mb-3">{t("Online booking", "Online booking")}</h2>
+            <BookingSettingsForm lang={lang} initial={(bset ?? null) as BookingSettings | null} hasHours={(hours ?? []).length > 0} /></section>
+          <section className="card">
+            <h2 className="h2 mb-1">{t("Weekly hours", "Lingguhang oras")}</h2>
+            <p className="mb-3 text-xs text-muted">{t("Parents can book only inside these hours.", "Sa loob lang ng mga oras na ito puwedeng mag-book.")}</p>
+            {(hours ?? []).length > 0 && <ul className="mb-4 divide-y divide-line text-sm">{(hours ?? []).map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><span className="font-medium">{WEEKDAYS[h.weekday][lang]}</span> {h.start_time.slice(0, 5)}–{h.end_time.slice(0, 5)} · {h.mode === "online" ? "Online" : clinicRows.find((c) => c.id === h.clinic_id)?.name ?? t("In person", "Personal")}</span><DeleteHours lang={lang} id={h.id} /></li>))}</ul>}
+            <HoursForm lang={lang} specialistId={sp.id} clinics={clinicRows.map((c) => ({ id: c.id, name: c.name }))} />
+          </section>
+          <section className="card"><h2 className="h2 mb-3">{t("Breaks", "Mga pahinga")}</h2><BreaksEditor lang={lang} rows={breaks ?? []} /></section>
+          <section className="card"><h2 className="h2 mb-3">{t("Days off", "Mga araw na walang clinic")}</h2><BlockedDatesEditor lang={lang} rows={blocked ?? []} /></section>
         </div>
       )}
 

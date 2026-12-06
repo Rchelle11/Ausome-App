@@ -142,3 +142,20 @@ export const WEEKDAYS: L[] = [l("Sun", "Lin"), l("Mon", "Lun"), l("Tue", "Mar"),
 export const peso = (n?: number | null) => (n == null ? "" : `₱${Number(n).toLocaleString("en-PH", { maximumFractionDigits: 0 })}`);
 export const feeRange = (min?: number | null, max?: number | null) =>
   min != null && max != null && min !== max ? `${peso(min)}–${peso(max)}` : peso(min ?? max);
+
+export const BOOKING_STATUS: Record<string, { label: L; tone: "sage" | "amber" | "red" | "gray" | "sky" | "lavender" }> = {
+  pending: { label: l("Waiting for confirmation", "Naghihintay ng kumpirmasyon"), tone: "amber" },
+  confirmed: { label: l("Confirmed", "Kumpirmado"), tone: "sage" },
+  alternative_proposed: { label: l("Another time suggested", "May iminungkahing ibang oras"), tone: "sky" },
+  reschedule_requested: { label: l("Reschedule requested", "Humiling ng bagong oras"), tone: "lavender" },
+  cancelled_parent: { label: l("Cancelled by parent", "Kinansela ng magulang"), tone: "gray" },
+  cancelled_professional: { label: l("Cancelled by professional", "Kinansela ng propesyonal"), tone: "red" },
+  completed: { label: l("Completed", "Tapos na"), tone: "sage" },
+  no_show: { label: l("No show", "Hindi dumating"), tone: "gray" },
+};
+export const ACTIVE_BOOKING = ["pending", "confirmed", "alternative_proposed", "reschedule_requested"];
+
+/** Formats a time in Philippine time, whatever the device or server time zone. */
+export const phTime = (iso: string, lang: Lang, opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) =>
+  new Intl.DateTimeFormat(lang === "fil" ? "fil-PH" : "en-PH", { timeZone: "Asia/Manila", ...opts }).format(new Date(iso));
+export const phDateKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(iso));

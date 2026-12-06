@@ -6,6 +6,7 @@ import { Badge, EmptyState, Help } from "@/components/ui";
 import { SignedMedia } from "@/components/records/media";
 import { SpecialistShell } from "../_ui";
 import { AppointmentControls, ConsultationForm, ConsultationRowActions } from "../_client";
+import { BookingCard, type BookingRow } from "@/components/booking/BookingCard";
 
 export const metadata = { title: "Specialist appointments" };
 
@@ -17,12 +18,19 @@ export default async function Appointments() {
   const t = (en: string, f: string) => (fil ? f : en);
   const editable = await canEdit(child, "therapy");
   const now = new Date().toISOString();
-  const [{ data: requests }, { data: upcoming }, { data: past }, { data: consults }] = await Promise.all([
+  const [{ data: requests }, { data: upcoming }, { data: past }, { data: consults }, { data: bookingData }] = await Promise.all([
     supabase.from("appointment_requests").select("id,status,channel,created_at,confirmed_starts_at,child_label,specialist:specialists(full_name)").eq("parent_id", user.id).eq("child_id", child.id).order("created_at", { ascending: false }).limit(50),
     supabase.from("appointments").select("id,title,starts_at,provider,location,status,mode,reminder_at,specialist_id").eq("child_id", child.id).gte("starts_at", now).order("starts_at").limit(20),
     supabase.from("appointments").select("id,title,starts_at,provider,status,specialist_id").eq("child_id", child.id).lt("starts_at", now).order("starts_at", { ascending: false }).limit(20),
     supabase.from("consultation_records").select("id,professional_name,consultation_date,notes,recommendations,follow_up_date,follow_up_done,document:uploaded_documents(storage_path,file_name)").eq("child_id", child.id).order("consultation_date", { ascending: false }).limit(50),
+    supabase.from("appointment_bookings").select("id,status,mode,starts_at,ends_at,service,child_label,child_age_months,concerns,reason,proposed_starts_at,professional_message,parent_message,fee_quoted,specialist_id,specialist:specialists(full_name),clinic:specialist_clinics(name)")
+      .eq("child_id", child.id).order("starts_at", { ascending: false }).limit(50),
   ]);
+  const bookings: BookingRow[] = (bookingData ?? []).map((b) => ({
+    ...b, specialist_name: (b.specialist as unknown as { full_name: string } | null)?.full_name, clinic_name: (b.clinic as unknown as { name: string } | null)?.name ?? null,
+  })) as unknown as BookingRow[];
+  const activeBookings = bookings.filter((b) => ["pending", "confirmed", "alternative_proposed", "reschedule_requested"].includes(b.status) && Date.parse(b.starts_at) > Date.now() - 86400000);
+  const pastBookings = bookings.filter((b) => !activeBookings.includes(b));
   type Req = { id: string; status: string; channel: string; created_at: string; confirmed_starts_at: string | null; child_label: string; specialist: { full_name: string } | null };
   const reqs = (requests ?? []) as unknown as Req[];
   const openReqs = reqs.filter((r) => ["sent", "seen", "contacted"].includes(r.status));
@@ -30,6 +38,18 @@ export default async function Appointments() {
 
   return (
     <SpecialistShell lang={lang} tab="appointments" subtitle={t(`Requests, visits and follow-ups for ${child.name}.`, `Mga request, konsultasyon at follow-up para kay ${child.name}.`)}>
+      {bookings.length > 0 && (
+        <section className="mb-4">
+          <h2 className="h2 mb-3">{t("Bookings", "Mga booking")}</h2>
+          {activeBookings.length > 0 ? <div className="grid gap-3 lg:grid-cols-2">{activeBookings.map((b) => <BookingCard key={b.id} lang={lang} row={b} role="parent" />)}</div>
+            : <p className="text-sm text-muted">{t("No active bookings.", "Walang aktibong booking.")}</p>}
+          {pastBookings.length > 0 && (
+            <Help className="mt-3" title={`${t("Past and cancelled bookings", "Mga nakaraan at kinanselang booking")} (${pastBookings.length})`}>
+              <div className="grid gap-3 lg:grid-cols-2">{pastBookings.map((b) => <BookingCard key={b.id} lang={lang} row={b} role="parent" />)}</div>
+            </Help>
+          )}
+        </section>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">
           <h2 className="h2 mb-3">{t("Upcoming", "Paparating")}</h2>

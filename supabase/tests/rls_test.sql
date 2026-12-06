@@ -592,6 +592,98 @@ exception when others then
   raise notice 'ok - no new notes after revocation';
 end $$;
 
+-- Booking: schedule, free slots, double-booking protection, status flow
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+insert into public.specialist_booking_settings (specialist_id, enabled, slot_minutes, min_notice_hours, max_days_ahead, fee_online)
+  values ('aaaaaaaa-0000-0000-0000-000000000001', true, 60, 0, 30, 1500);
+insert into public.specialist_availability (specialist_id, weekday, start_time, end_time, mode)
+  select 'aaaaaaaa-0000-0000-0000-000000000001', d, '09:00', '12:00', 'online' from generate_series(0, 6) d;
+insert into public.specialist_breaks (specialist_id, start_time, end_time, label) values ('aaaaaaaa-0000-0000-0000-000000000001', '10:00', '11:00', 'Break');
+insert into public.specialist_blocked_dates (specialist_id, blocked_on) values ('aaaaaaaa-0000-0000-0000-000000000001', (now() at time zone 'Asia/Manila')::date + 3);
+create temp table bk_day as select (now() at time zone 'Asia/Manila')::date + 2 as d;
+grant select on bk_day to authenticated;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.specialist_breaks) = 0, 'parents cannot see a professional''s breaks');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.specialist_open_slots('aaaaaaaa-0000-0000-0000-000000000001', (select d from bk_day), (select d from bk_day), 'online')) = 2,
+  'free slots follow weekly hours and skip breaks');
+select pg_temp.assert((select count(*) from public.specialist_open_slots('aaaaaaaa-0000-0000-0000-000000000001', (select d + 1 from bk_day), (select d + 1 from bk_day), 'online')) = 0,
+  'blocked dates have no slots');
+do $$ begin
+  insert into public.appointment_bookings (parent_id, child_id, specialist_id, mode, starts_at, ends_at, child_label, reason)
+  values ('00000000-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'online', now() + interval '2 days', now() + interval '2 days 1 hour', 'Ami', 'direct insert');
+  raise exception 'expected error';
+exception when insufficient_privilege then raise notice 'ok - bookings cannot be inserted directly';
+end $$;
+create temp table bk as select public.book_slot('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+  ((select d from bk_day) + time '09:00') at time zone 'Asia/Manila', 'online', 'consultation', 'Ami', array['speech_delay'], 'Speech check') as id;
+grant select on bk to authenticated;
+select pg_temp.assert((select status from public.appointment_bookings where id = (select id from bk)) = 'pending', 'a new booking waits for the professional');
+select pg_temp.assert((select fee_quoted from public.appointment_bookings where id = (select id from bk)) = 1500, 'booking keeps the quoted fee');
+do $$ begin
+  perform public.book_slot('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+    ((select d from bk_day) + time '09:00') at time zone 'Asia/Manila', 'online', null, 'Ami', '{}', 'Second try');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'SLOT_UNAVAILABLE' then raise; end if;
+  raise notice 'ok - a taken slot cannot be booked again';
+end $$;
+do $$ begin
+  perform public.book_slot('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111',
+    ((select d from bk_day) + time '10:00') at time zone 'Asia/Manila', 'online', null, 'Ami', '{}', 'During break');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'SLOT_UNAVAILABLE' then raise; end if;
+  raise notice 'ok - times outside free slots are rejected';
+end $$;
+do $$ begin
+  perform public.booking_update((select id from bk), 'confirm');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'INVALID_ACTION' then raise; end if;
+  raise notice 'ok - parents cannot confirm their own booking';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.appointment_bookings) = 0, 'other parents cannot see bookings');
+do $$ begin
+  perform public.booking_update((select id from bk), 'cancel');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'Forbidden' then raise; end if;
+  raise notice 'ok - other parents cannot change bookings';
+end $$;
+
+-- the database itself refuses overlapping active bookings
+reset role;
+do $$ begin
+  insert into public.appointment_bookings (parent_id, child_id, specialist_id, mode, starts_at, ends_at, child_label, reason)
+  select parent_id, child_id, specialist_id, mode, starts_at + interval '30 minutes', ends_at + interval '30 minutes', 'X', 'overlap' from public.appointment_bookings where id = (select id from bk);
+  raise exception 'expected error';
+exception when exclusion_violation then raise notice 'ok - overlapping bookings are impossible at the database level';
+end $$;
+set role authenticated;
+
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+select public.booking_update((select id from bk), 'confirm', 'See you then');
+select pg_temp.assert((select status from public.appointment_bookings where id = (select id from bk)) = 'confirmed', 'professional confirms the booking');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.appointments a join public.appointment_bookings b on b.appointment_id = a.id where b.id = (select id from bk)) = 1,
+  'confirmed booking appears in the child''s calendar');
+select public.booking_update((select id from bk), 'request_reschedule', 'Can we do 11?', ((select d from bk_day) + time '11:00') at time zone 'Asia/Manila');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+select public.booking_update((select id from bk), 'accept_reschedule');
+select pg_temp.assert((select starts_at from public.appointment_bookings where id = (select id from bk)) = ((select d from bk_day) + time '11:00') at time zone 'Asia/Manila',
+  'accepted reschedule moves the booking');
+select pg_temp.assert((select count(*) from public.appointment_status_history where booking_id = (select id from bk)) = 4, 'every status change is kept in the history');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.specialist_open_slots('aaaaaaaa-0000-0000-0000-000000000001', (select d from bk_day), (select d from bk_day), 'online')) = 1,
+  'the old time is free again after a reschedule');
+select public.booking_update((select id from bk), 'cancel', 'Child is sick');
+select pg_temp.assert((select a.status from public.appointments a join public.appointment_bookings b on b.appointment_id = a.id where b.id = (select id from bk)) = 'cancelled',
+  'cancelling updates the calendar');
+
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
 -- Storage: credential documents are private to the professional and admins
 insert into storage.objects (bucket_id, name) values ('specialist-credentials', 'aaaaaaaa-0000-0000-0000-000000000001/licence.pdf');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');

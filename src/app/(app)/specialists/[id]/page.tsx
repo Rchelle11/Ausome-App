@@ -41,10 +41,11 @@ export default async function SpecialistProfile({ params }: { params: Promise<{ 
     clinics: Clinic[]; services: { id: string; service: string; description: string | null; mode: string; duration_min: number | null; fee_min: number | null; fee_max: number | null; fee_verified_at: string | null }[];
     hours: { id: string; clinic_id: string | null; weekday: number; start_time: string; end_time: string; mode: string; notes: string | null; verified_at: string | null }[];
   };
-  const [{ data: creds }, { data: fav }, urls] = await Promise.all([
+  const [{ data: creds }, { data: fav }, urls, { data: bookable }] = await Promise.all([
     supabase.rpc("specialist_public_credentials", { p_specialist: id }),
     supabase.from("specialist_favorites").select("id").eq("user_id", user.id).eq("specialist_id", id).maybeSingle(),
     photoUrls([sp.photo_path]),
+    supabase.rpc("booking_open", { p_specialist: id }),
   ]);
   const credentials = (creds ?? []) as { id: string; credential_type: string; title: string; issuing_body: string; number_hint: string | null; verified_at: string | null; expires_on: string | null }[];
   const listed = sp.status === "verified";
@@ -76,7 +77,8 @@ export default async function SpecialistProfile({ params }: { params: Promise<{ 
           <p className="mt-2 text-sm"><Globe className="mr-1 inline h-4 w-4 text-muted" aria-hidden />{sp.languages.map(langName).join(", ")}</p>
         </div>
         <div className="flex flex-col gap-2 sm:w-52">
-          {listed && !isOwner && (inApp
+          {listed && !isOwner && bookable && <Link href={`/specialists/${id}/book`} className="btn-primary"><CalendarPlus className="h-4 w-4" aria-hidden />{t("Book a time", "Mag-book ng oras")}</Link>}
+          {listed && !isOwner && !bookable && (inApp
             ? <Link href={`/specialists/${id}/request`} className="btn-primary"><CalendarPlus className="h-4 w-4" aria-hidden />{t("Request appointment", "Mag-request ng appointment")}</Link>
             : <Link href={`/specialists/${id}/request`} className="btn-primary"><CalendarPlus className="h-4 w-4" aria-hidden />{t("Contact & track", "Kontakin at subaybayan")}</Link>)}
           {listed && <FavoriteButton id={id} saved={!!fav} lang={lang} />}
