@@ -30,7 +30,7 @@ export default async function CommunitySettingsPage() {
         <section className="card">
           <h2 className="h2 mb-2">{fil ? "Mga na-block" : "Blocked people"}</h2>
           {ids.length === 0 ? <p className="text-sm text-muted">{fil ? "Wala kang na-block." : "You haven't blocked anyone."}</p> : (
-            <ul className="divide-y divide-[#f3eef9]">{ids.map((id) => (
+            <ul className="divide-y divide-line">{ids.map((id) => (
               <li key={id} className="flex items-center justify-between py-2 text-sm"><span>{name.get(id) ?? (fil ? "Dating miyembro" : "Former member")}</span><UnblockButton userId={id} lang={profile.language} /></li>
             ))}</ul>
           )}

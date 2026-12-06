@@ -29,7 +29,7 @@ export function Documents({ childId, docs, canEdit }: { childId: string; docs: D
         </label>
       )}
       {docs.length === 0 ? <EmptyState icon="📄" title="No documents yet" hint="Upload therapy reports, assessments or school documents. Files are private and opened with expiring links." /> : (
-        <ul className="card divide-y divide-[#f1edf7] p-2">
+        <ul className="card divide-y divide-line p-2">
           {docs.map((d) => (
             <li key={d.id} className="flex items-center gap-3 p-2">
               <FileText className="h-5 w-5 text-lavender" />

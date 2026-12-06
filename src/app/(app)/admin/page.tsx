@@ -6,6 +6,8 @@ import { PageHeader, StatCard } from "@/components/ui/server";
 import { Alert, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { UserRow, ContentManager, ActivityManager, type ContentRow, type ActivityRow } from "./AdminClient";
+import { CredentialReview, DetailVerify, ExpiryCheckButton, GuideReviewForm, ListingReview, OpenCredentialDoc } from "./SpecialistAdmin";
+import { CREDENTIAL_TYPES, feeRange, PAYMENTS, regionName, SERVICES, VERIFY_STATUS, WEEKDAYS } from "@/lib/specialists/text";
 import { DismissReportButton, JoinRequestButtons, ModerationQueue, RevokeButton, UnsuspendButton, VerificationQueue, type QueueItem, type VerificationItem } from "./CommunityAdmin";
 
 export const metadata = { title: "Admin" };
@@ -15,6 +17,8 @@ const TABS = [
   { value: "content", label: "Content & reviews", admin: false },
   { value: "activities", label: "Activity library", admin: false },
   { value: "community", label: "Parent Circle", admin: false },
+  { value: "specialists", label: "Specialists", admin: true },
+  { value: "guide", label: "Development guide", admin: false },
   { value: "users", label: "Users & plans", admin: true },
   { value: "audit", label: "Audit log", admin: true },
   { value: "errors", label: "Errors", admin: true },
@@ -61,7 +65,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <p className="text-xs text-muted">Plan changes are manual — no payments are collected in this version.</p>
         <div className="card overflow-x-auto p-0">
           <table className="w-full min-w-[760px] text-sm">
-            <thead><tr className="border-b border-[#eee8f7] text-left text-xs text-muted"><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Plan</th><th className="p-3">Disabled</th><th className="p-3">AI used</th><th className="p-3">Joined</th><th className="p-3" /></tr></thead>
+            <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Plan</th><th className="p-3">Disabled</th><th className="p-3">AI used</th><th className="p-3">Joined</th><th className="p-3" /></tr></thead>
             <tbody>{(data ?? []).map((u) => <UserRow key={u.id} user={u} self={u.id === appUser.id} />)}</tbody>
           </table>
         </div>
@@ -146,22 +150,125 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {isAdmin && <section><h2 className="h2 mb-2">Professional verification ({verifications.length})</h2><VerificationQueue items={verifications} selfId={appUser.id} /></section>}
         {isAdmin && (pros ?? []).length > 0 && (
           <section><h2 className="h2 mb-2">Verified professionals</h2>
-            <ul className="card divide-y divide-[#f3eef9] p-0">{((pros ?? []) as { user_id: string; profession: string; verified_at: string | null }[]).map((p) => <li key={p.user_id} className="flex items-center justify-between p-3 text-sm"><span>{nameOf(p.user_id)} · {p.profession.replace(/_/g, " ")} · {formatDateTime(p.verified_at)}</span><RevokeButton userId={p.user_id} /></li>)}</ul>
+            <ul className="card divide-y divide-line p-0">{((pros ?? []) as { user_id: string; profession: string; verified_at: string | null }[]).map((p) => <li key={p.user_id} className="flex items-center justify-between p-3 text-sm"><span>{nameOf(p.user_id)} · {p.profession.replace(/_/g, " ")} · {formatDateTime(p.verified_at)}</span><RevokeButton userId={p.user_id} /></li>)}</ul>
           </section>
         )}
         <section><h2 className="h2 mb-2">Paused members</h2>
-          {(suspended ?? []).length === 0 ? <p className="text-sm text-muted">None.</p> : <ul className="card divide-y divide-[#f3eef9] p-0">{suspended!.map((m) => <li key={m.user_id} className="flex items-center justify-between p-3 text-sm"><span>{m.display_name} · until {formatDateTime(m.suspended_until)}</span><UnsuspendButton userId={m.user_id} /></li>)}</ul>}
+          {(suspended ?? []).length === 0 ? <p className="text-sm text-muted">None.</p> : <ul className="card divide-y divide-line p-0">{suspended!.map((m) => <li key={m.user_id} className="flex items-center justify-between p-3 text-sm"><span>{m.display_name} · until {formatDateTime(m.suspended_until)}</span><UnsuspendButton userId={m.user_id} /></li>)}</ul>}
         </section>
         {(joins ?? []).length > 0 && (
           <section><h2 className="h2 mb-2">Group join requests</h2>
-            <ul className="card divide-y divide-[#f3eef9] p-0">{joins!.map((j) => { const g = (Array.isArray(j.community_groups) ? j.community_groups[0] : j.community_groups) as { name_en: string } | null; return <li key={j.id} className="flex items-center justify-between p-3 text-sm"><span>{nameOf(j.user_id)} → {g?.name_en}</span><JoinRequestButtons id={j.id} /></li>; })}</ul>
+            <ul className="card divide-y divide-line p-0">{joins!.map((j) => { const g = (Array.isArray(j.community_groups) ? j.community_groups[0] : j.community_groups) as { name_en: string } | null; return <li key={j.id} className="flex items-center justify-between p-3 text-sm"><span>{nameOf(j.user_id)} → {g?.name_en}</span><JoinRequestButtons id={j.id} /></li>; })}</ul>
           </section>
         )}
         <section><h2 className="h2 mb-2">Moderation log</h2>
           {(log ?? []).length === 0 ? <p className="text-sm text-muted">No actions yet.</p> : (
-            <div className="card overflow-x-auto p-0"><table className="w-full min-w-[640px] text-sm"><thead><tr className="border-b border-[#eee8f7] text-left text-xs text-muted"><th className="p-3">When</th><th className="p-3">Moderator</th><th className="p-3">Action</th><th className="p-3">Member</th><th className="p-3">Reason</th></tr></thead>
-              <tbody>{log!.map((l) => <tr key={l.id} className="border-b border-[#f6f3fa]"><td className="whitespace-nowrap p-3">{formatDateTime(l.created_at)}</td><td className="p-3">{nameOf(l.moderator_id)}</td><td className="p-3">{l.action.replace(/_/g, " ")}</td><td className="p-3">{nameOf(l.target_user_id)}</td><td className="p-3">{l.reason}</td></tr>)}</tbody></table></div>
+            <div className="card overflow-x-auto p-0"><table className="w-full min-w-[640px] text-sm"><thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">When</th><th className="p-3">Moderator</th><th className="p-3">Action</th><th className="p-3">Member</th><th className="p-3">Reason</th></tr></thead>
+              <tbody>{log!.map((l) => <tr key={l.id} className="border-b border-line/60"><td className="whitespace-nowrap p-3">{formatDateTime(l.created_at)}</td><td className="p-3">{nameOf(l.moderator_id)}</td><td className="p-3">{l.action.replace(/_/g, " ")}</td><td className="p-3">{nameOf(l.target_user_id)}</td><td className="p-3">{l.reason}</td></tr>)}</tbody></table></div>
           )}
+        </section>
+      </div>
+    );
+  } else if (tab === "specialists") {
+    const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+    const [{ data: queue }, { data: expiring }, { data: listed }] = await Promise.all([
+      supabase.from("specialists").select(
+        "id,full_name,credentials_suffix,status,status_note,user_id,is_seed,created_at,updated_at,fee_min,fee_max,fees_verified_at,payment_options,payment_verified_at,contact_phone,contact_email,website," +
+        "category:specialist_categories(name_en,credential_hint)," +
+        "credentials:specialist_credentials(id,credential_type,title,issuing_body,credential_number,issued_on,expires_on,document_path,is_primary,status,review_notes)," +
+        "clinics:specialist_clinics(id,name,phone,verified_at,locations:clinic_locations(address_line,city,region))," +
+        "services:specialist_services(id,service,fee_min,fee_max,fee_verified_at)," +
+        "hours:specialist_availability(id,weekday,start_time,end_time,verified_at)")
+        .in("status", ["pending", "under_review", "verified", "expired"]).order("updated_at").limit(100),
+      supabase.from("specialist_credentials").select("id,title,expires_on,status,specialist:specialists(full_name)").eq("status", "verified").not("expires_on", "is", null).lte("expires_on", soon).order("expires_on"),
+      supabase.from("specialists").select("id", { count: "exact", head: true }).eq("status", "verified"),
+    ]);
+    type Q = {
+      id: string; full_name: string; credentials_suffix: string | null; status: string; status_note: string | null; user_id: string | null; is_seed: boolean; created_at: string; updated_at: string;
+      fee_min: number | null; fee_max: number | null; fees_verified_at: string | null; payment_options: string[]; payment_verified_at: string | null;
+      contact_phone: string | null; contact_email: string | null; website: string | null;
+      category: { name_en: string; credential_hint: string } | null;
+      credentials: { id: string; credential_type: string; title: string; issuing_body: string; credential_number: string | null; issued_on: string | null; expires_on: string | null; document_path: string | null; is_primary: boolean; status: string; review_notes: string | null }[];
+      clinics: { id: string; name: string; phone: string | null; verified_at: string | null; locations: { address_line: string; city: string; region: string }[] }[];
+      services: { id: string; service: string; fee_min: number | null; fee_max: number | null; fee_verified_at: string | null }[];
+      hours: { id: string; weekday: number; start_time: string; end_time: string; verified_at: string | null }[];
+    };
+    const rows = (queue ?? []) as unknown as Q[];
+    const pending = rows.filter((r) => r.status !== "verified" || r.credentials.some((c) => ["pending", "under_review"].includes(c.status))
+      || r.clinics.some((c) => !c.verified_at) || r.services.some((v) => v.fee_min != null && !v.fee_verified_at) || r.hours.some((h) => !h.verified_at)
+      || ((r.fee_min != null || r.fee_max != null) && !r.fees_verified_at) || (r.payment_options.length > 0 && !r.payment_verified_at));
+    body = (
+      <div className="space-y-6">
+        <Alert tone="info" title="How verification works">
+          Check each credential against its issuing body (for PRC licences, the PRC online verification service) and write how you checked it. A listing becomes visible only when its primary credential is verified and unexpired. A verified licence is not the same as verified autism training — verify autism-related training as its own credential. Fees, payment options, clinics and hours are shown to parents only after you verify them. Uploaded documents are private to the professional and administrators.
+        </Alert>
+        <div className="flex flex-wrap items-center gap-3"><StatCard label="Listed professionals" value={String(listed ?? 0)} /><StatCard label="Needing attention" value={String(pending.length)} tone="bg-amber-50" /><ExpiryCheckButton /></div>
+        {(expiring ?? []).length > 0 && (
+          <section><h2 className="h2 mb-2">Credentials expiring within 60 days</h2>
+            <ul className="card divide-y divide-line p-0">{(expiring ?? []).map((c) => { const sp = c.specialist as unknown as { full_name: string } | null; return <li key={c.id} className="flex justify-between gap-2 p-3 text-sm"><span>{sp?.full_name} · {c.title}</span><span className={c.expires_on! < new Date().toISOString().slice(0, 10) ? "text-red-700" : "text-amber-800"}>{c.expires_on}</span></li>; })}</ul>
+          </section>
+        )}
+        <section className="space-y-4"><h2 className="h2">Review queue ({pending.length})</h2>
+          {pending.length === 0 && <p className="text-sm text-muted">Nothing to review.</p>}
+          {pending.map((r) => (
+            <article key={r.id} className="card space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div><h3 className="font-semibold">{r.full_name}{r.credentials_suffix ? `, ${r.credentials_suffix}` : ""} {r.is_seed && <Badge tone="amber">Sample</Badge>}</h3>
+                  <p className="text-sm text-muted">{r.category?.name_en} · {r.user_id ? "portal account" : "admin-managed"} · updated {formatDateTime(r.updated_at)}</p>
+                  <p className="text-xs text-muted">{[r.contact_phone, r.contact_email, r.website].filter(Boolean).join(" · ")}</p></div>
+                <Badge tone={VERIFY_STATUS[r.status]?.tone ?? "gray"}>{VERIFY_STATUS[r.status]?.label.en ?? r.status}</Badge>
+              </div>
+              {r.category?.credential_hint && <p className="rounded-xl bg-cream p-2 text-xs"><b>What to check:</b> {r.category.credential_hint}</p>}
+              {r.status_note && <p className="text-xs text-muted">Last note: {r.status_note}</p>}
+              <div><h4 className="text-sm font-semibold">Credentials</h4>
+                {r.credentials.length === 0 && <p className="text-sm text-muted">None added.</p>}
+                <ul className="space-y-2">{r.credentials.map((c) => (
+                  <li key={c.id} className="rounded-xl border border-line p-3 text-sm">
+                    <div className="flex flex-wrap justify-between gap-2"><span><b>{c.title}</b>{c.is_primary && " (primary)"} · {CREDENTIAL_TYPES[c.credential_type]?.en} · {c.issuing_body}{c.credential_number ? ` · No. ${c.credential_number}` : ""}</span><Badge tone={VERIFY_STATUS[c.status]?.tone ?? "gray"}>{c.status}</Badge></div>
+                    <p className="text-xs text-muted">Issued {c.issued_on ?? "—"} · expires {c.expires_on ?? "—"}{c.review_notes ? ` · ${c.review_notes}` : ""}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">{c.document_path ? <OpenCredentialDoc path={c.document_path} /> : <span className="text-xs text-amber-800">No document uploaded</span>}</div>
+                    <CredentialReview id={c.id} />
+                  </li>))}</ul>
+              </div>
+              {(r.clinics.length > 0 || r.services.length > 0 || r.hours.length > 0 || r.fee_min != null || r.payment_options.length > 0) && (
+                <div className="space-y-1"><h4 className="text-sm font-semibold">Details shown to parents only once verified</h4>
+                  {r.clinics.map((c) => <DetailVerify key={c.id} kind="clinic" id={c.id} verified={!!c.verified_at} label={`Clinic: ${c.name} — ${c.locations.map((l) => `${l.address_line}, ${l.city}, ${regionName(l.region)}`).join("; ")}${c.phone ? ` · ${c.phone}` : ""}`} />)}
+                  {r.hours.map((h) => <DetailVerify key={h.id} kind="availability" id={h.id} verified={!!h.verified_at} label={`Hours: ${WEEKDAYS[h.weekday].en} ${h.start_time.slice(0, 5)}–${h.end_time.slice(0, 5)}`} />)}
+                  {r.services.filter((v) => v.fee_min != null || v.fee_max != null).map((v) => <DetailVerify key={v.id} kind="service_fee" id={v.id} verified={!!v.fee_verified_at} label={`Fee: ${SERVICES[v.service]?.en} ${feeRange(v.fee_min, v.fee_max)}`} />)}
+                  {(r.fee_min != null || r.fee_max != null) && <DetailVerify kind="fees" id={r.id} verified={!!r.fees_verified_at} label={`Consultation fee ${feeRange(r.fee_min, r.fee_max)}`} />}
+                  {r.payment_options.length > 0 && <DetailVerify kind="payment" id={r.id} verified={!!r.payment_verified_at} label={`Payment: ${r.payment_options.map((p) => PAYMENTS[p] ?? p).join(", ")}`} />}
+                </div>
+              )}
+              {r.user_id !== appUser.id && <div><h4 className="mb-1 text-sm font-semibold">Listing decision</h4><ListingReview id={r.id} /></div>}
+              <Link href={`/specialists/${r.id}`} className="link text-sm">Preview listing →</Link>
+            </article>
+          ))}
+        </section>
+      </div>
+    );
+  } else if (tab === "guide") {
+    const [{ data: content }, { data: questions }, { data: reviews }] = await Promise.all([
+      supabase.from("developmental_guide_content").select("id,slug,section,title_en,review_status,reviewer_name,reviewer_credentials,last_reviewed,version").order("section").order("position"),
+      supabase.from("developmental_guide_questions").select("id,key,text_en,review_status,reviewer_name,last_reviewed,version").order("position"),
+      supabase.from("content_review_records").select("id,content_id,question_id,reviewer_name,reviewer_credentials,decision,comments,content_version,reviewed_on").order("created_at", { ascending: false }).limit(200),
+    ]);
+    const tone = (s: string) => (s === "approved" ? "sage" : s === "changes_requested" ? "red" : s === "in_review" ? "sky" : "amber") as "sage";
+    body = (
+      <div className="space-y-6">
+        <Alert tone="info" title="Professional review">Every guide page and question is labelled &quot;awaiting professional review&quot; for parents until a qualified reviewer approves it here. Editing approved text sends it back for review automatically.</Alert>
+        <section><h2 className="h2 mb-2">Guide pages ({(content ?? []).length})</h2>
+          <ul className="space-y-2">{(content ?? []).map((c) => (
+            <li key={c.id} className="card p-3 text-sm"><details><summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span><b>{c.title_en}</b> <span className="text-muted">· {c.section} · v{c.version}</span></span><Badge tone={tone(c.review_status)}>{c.review_status.replace(/_/g, " ")}</Badge></summary>
+              {c.reviewer_name && <p className="mt-1 text-xs text-muted">Approved by {c.reviewer_name}, {c.reviewer_credentials} on {c.last_reviewed}</p>}
+              <ul className="mt-1 text-xs text-muted">{(reviews ?? []).filter((r) => r.content_id === c.id).map((r) => <li key={r.id}>{r.reviewed_on}: {r.reviewer_name} — {r.decision}{r.comments ? ` — ${r.comments}` : ""} (v{r.content_version})</li>)}</ul>
+              <Link href={`/development/learn/${c.slug}`} className="link text-xs">Open page →</Link>
+              <GuideReviewForm contentId={c.id} defaultName="" /></details></li>))}</ul>
+        </section>
+        <section><h2 className="h2 mb-2">Questionnaire items ({(questions ?? []).length})</h2>
+          <ul className="space-y-2">{(questions ?? []).map((q) => (
+            <li key={q.id} className="card p-3 text-sm"><details><summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span>{q.text_en} <span className="text-muted">· v{q.version}</span></span><Badge tone={tone(q.review_status)}>{q.review_status.replace(/_/g, " ")}</Badge></summary>
+              <ul className="mt-1 text-xs text-muted">{(reviews ?? []).filter((r) => r.question_id === q.id).map((r) => <li key={r.id}>{r.reviewed_on}: {r.reviewer_name} — {r.decision}{r.comments ? ` — ${r.comments}` : ""}</li>)}</ul>
+              <GuideReviewForm questionId={q.id} defaultName="" /></details></li>))}</ul>
         </section>
       </div>
     );
@@ -173,9 +280,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     body = (
       <div className="card overflow-x-auto p-0">
         <table className="w-full min-w-[760px] text-sm">
-          <thead><tr className="border-b border-[#eee8f7] text-left text-xs text-muted"><th className="p-3">When</th><th className="p-3">Actor</th><th className="p-3">Action</th><th className="p-3">Table</th><th className="p-3">Details</th></tr></thead>
+          <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">When</th><th className="p-3">Actor</th><th className="p-3">Action</th><th className="p-3">Table</th><th className="p-3">Details</th></tr></thead>
           <tbody>{(data ?? []).map((r) => (
-            <tr key={r.id} className="border-b border-[#f6f3fa] align-top"><td className="p-3 whitespace-nowrap">{formatDateTime(r.created_at)}</td><td className="p-3">{r.actor_id ? email.get(r.actor_id) ?? r.actor_id.slice(0, 8) : "system"}</td><td className="p-3">{r.action}</td><td className="p-3">{r.table_name ?? "—"}</td><td className="max-w-xs p-3 font-mono text-xs break-all">{r.details ? JSON.stringify(r.details) : ""}</td></tr>
+            <tr key={r.id} className="border-b border-line/60 align-top"><td className="p-3 whitespace-nowrap">{formatDateTime(r.created_at)}</td><td className="p-3">{r.actor_id ? email.get(r.actor_id) ?? r.actor_id.slice(0, 8) : "system"}</td><td className="p-3">{r.action}</td><td className="p-3">{r.table_name ?? "—"}</td><td className="max-w-xs p-3 font-mono text-xs break-all">{r.details ? JSON.stringify(r.details) : ""}</td></tr>
           ))}</tbody>
         </table>
         <p className="p-3 text-xs text-muted">Most recent 200 entries. Audit entries cannot be edited or deleted from the app.</p>
@@ -192,7 +299,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <div>
       <PageHeader title="Admin" emoji="🛡️" subtitle={isAdmin ? "Manage users, plans, content reviews and monitor the app." : "Review educational content and activities."} />
       <nav className="mb-4 flex gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-[var(--shadow-soft)]" aria-label="Admin sections">
-        {tabs.map((t) => <Link key={t.value} href={`/admin?tab=${t.value}`} className={cn("whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium", tab === t.value ? "bg-lavender text-white" : "text-ink hover:bg-lavender-soft")}>{t.label}</Link>)}
+        {tabs.map((t) => <Link key={t.value} href={`/admin?tab=${t.value}`} aria-current={tab === t.value ? "page" : undefined} className={cn("min-h-11 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-medium", tab === t.value ? "bg-lavender-strong text-white" : "text-ink hover:bg-lavender-soft")}>{t.label}</Link>)}
       </nav>
       {body}
     </div>

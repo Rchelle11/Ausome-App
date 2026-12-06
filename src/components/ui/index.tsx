@@ -36,7 +36,7 @@ export function ProgressBar({ value, max = 100, label, color = "bg-lavender" }: 
 
 export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-card)] border-2 border-dashed border-[#e8e1f3] bg-white/60 px-6 py-10 text-center">
+    <div className="flex flex-col items-center rounded-[var(--radius-card)] border-2 border-dashed border-line bg-white/60 px-6 py-10 text-center">
       <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-lavender-soft text-2xl text-lavender">{icon ?? "🌱"}</div>
       <p className="font-semibold">{title}</p>
       {hint && <p className="mt-1 max-w-md text-sm text-muted">{hint}</p>}
@@ -135,6 +135,126 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { valu
           {t.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shared interaction components (design system)
+// ---------------------------------------------------------------------------
+type ButtonVariant = "primary" | "secondary" | "tertiary" | "ghost" | "danger";
+const VARIANT: Record<ButtonVariant, string> = { primary: "btn-primary", secondary: "btn-secondary", tertiary: "btn-soft", ghost: "btn-ghost", danger: "btn-danger" };
+
+/** Button with variants and a loading state. Use for actions; use Link (with ButtonLink classes) for navigation. */
+export function Button({ variant = "primary", loading, className, children, disabled, type = "button", ...rest }:
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
+  return (
+    <button type={type} {...rest} disabled={disabled || loading} aria-busy={loading || undefined} className={cn(VARIANT[variant], className)}>
+      {loading && <Spinner />}{children}
+    </button>
+  );
+}
+export const buttonClass = (variant: ButtonVariant = "primary", className?: string) => cn(VARIANT[variant], className);
+
+/** Square icon-only button with an accessible label (and matching tooltip). */
+export function IconButton({ label, children, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return <button type="button" aria-label={label} title={label} {...rest} className={cn("icon-btn", className)}>{children}</button>;
+}
+
+/** Small "?" that shows a short explanation on hover, focus or tap. */
+export function Tooltip({ text, label = "More info", children }: { text: string; label?: string; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useRef(`tt-${Math.random().toString(36).slice(2, 8)}`).current;
+  return (
+    <span className="relative inline-flex align-middle" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button type="button" aria-label={label} aria-describedby={open ? id : undefined} aria-expanded={open}
+        onClick={() => setOpen((o) => !o)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        className="inline-flex h-6 min-w-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-lavender-soft hover:text-lavender-dark">
+        {children ?? <span aria-hidden className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] font-bold">?</span>}
+      </button>
+      {open && (
+        <span role="tooltip" id={id} className="absolute bottom-full left-1/2 z-50 mb-2 w-60 -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-xs font-normal leading-snug text-white shadow-lg">
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Progressive disclosure: a short label that expands to more detail. */
+export function Help({ title, children, defaultOpen, className }: { title: string; children: ReactNode; defaultOpen?: boolean; className?: string }) {
+  return (
+    <details open={defaultOpen} className={cn("group rounded-2xl border border-line bg-white/70 [&_summary::-webkit-details-marker]:hidden", className)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-lavender-soft/60">
+        <span className="flex items-center gap-2">{title}</span>
+        <span aria-hidden className="text-muted transition-transform duration-200 group-open:rotate-180">▾</span>
+      </summary>
+      <div className="px-4 pb-4 pt-1 text-sm leading-relaxed text-ink/90">{children}</div>
+    </details>
+  );
+}
+
+/** Step/percentage progress for lessons and questionnaires. */
+export function ProgressIndicator({ value, total, label }: { value: number; total: number; label?: string }) {
+  const pct = total > 0 ? Math.min(100, Math.round((value / total) * 100)) : 0;
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-xs text-muted"><span>{label}</span><span>{value}/{total}</span></div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-lavender-soft" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={total} aria-label={label ?? "Progress"}>
+        <div className="h-full rounded-full bg-lavender transition-[width] duration-300" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function LoadingState({ label = "Loading…", rows = 3 }: { label?: string; rows?: number }) {
+  return (
+    <div role="status" aria-live="polite" className="space-y-3">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }).map((_, i) => <div key={i} className="h-20 animate-pulse rounded-[var(--radius-card)] bg-white/80" />)}
+    </div>
+  );
+}
+
+/** Menu button with keyboard and outside-click handling. */
+export function Dropdown({ label, icon, items, align = "right", buttonClassName }: {
+  label: string; icon?: ReactNode; align?: "left" | "right"; buttonClassName?: string;
+  items: { label: string; onSelect: () => void; danger?: boolean }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    ref.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={icon ? label : undefined} title={icon ? label : undefined}
+        onClick={() => setOpen(!open)} className={buttonClassName ?? (icon ? "icon-btn" : "btn-ghost")}>
+        {icon ?? label}
+      </button>
+      {open && (
+        <div role="menu" className={cn("absolute z-40 mt-1 min-w-44 rounded-2xl border border-line bg-white p-1.5 text-sm shadow-[var(--shadow-lift)]", align === "right" ? "right-0" : "left-0")}
+          onKeyDown={(e) => {
+            const els = Array.from(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []);
+            const i = els.indexOf(document.activeElement as HTMLElement);
+            if (e.key === "ArrowDown") { e.preventDefault(); els[(i + 1) % els.length]?.focus(); }
+            if (e.key === "ArrowUp") { e.preventDefault(); els[(i - 1 + els.length) % els.length]?.focus(); }
+          }}>
+          {items.map((it) => (
+            <button key={it.label} type="button" role="menuitem" onClick={() => { setOpen(false); it.onSelect(); }}
+              className={cn("flex min-h-10 w-full items-center rounded-xl px-3 text-left transition-colors", it.danger ? "text-red-700 hover:bg-red-50" : "hover:bg-lavender-soft")}>
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

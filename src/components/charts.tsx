@@ -12,7 +12,7 @@ export function SimpleBar({ data, xKey, bars, height = 240, stacked }: { data: R
     <div style={{ height }} role="img" aria-label={`Bar chart of ${bars.map((b) => b.label).join(", ")}`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#f1edf7" />
+          <CartesianGrid vertical={false} stroke="#ece8f0" />
           <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "#898494" }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
           <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#898494" }} tickLine={false} axisLine={false} />
           <Tooltip cursor={{ fill: "#EEE8F7" }} contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 20px rgba(0,0,0,.1)" }} />
@@ -30,7 +30,7 @@ export function SimpleLine({ data, xKey, lines, height = 240, yMax }: { data: Ro
     <div style={{ height }} role="img" aria-label={`Line chart of ${lines.map((b) => b.label).join(", ")}`}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#f1edf7" />
+          <CartesianGrid vertical={false} stroke="#ece8f0" />
           <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "#898494" }} tickLine={false} axisLine={false} />
           <YAxis allowDecimals={false} domain={yMax ? [0, yMax] : undefined} tick={{ fontSize: 11, fill: "#898494" }} tickLine={false} axisLine={false} />
           <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "0 4px 20px rgba(0,0,0,.1)" }} />

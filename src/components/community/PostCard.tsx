@@ -159,7 +159,7 @@ export function PostCard({ post, lang, t, detail, categories, canInteract = true
       {post.type === "professional" && detail && <p className="mt-3 text-xs text-muted">{t.proNote}</p>}
 
       {live && (
-        <footer className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#f3eef9] pt-3">
+        <footer className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
           {REACTIONS.map((r) => (
             <button key={r.kind} type="button" disabled={!canInteract} onClick={() => react(r.kind)} aria-pressed={mine.includes(r.kind)}
               className={cn("inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm transition", mine.includes(r.kind) ? "bg-lavender-soft font-semibold text-lavender-dark" : "hover:bg-cream")}

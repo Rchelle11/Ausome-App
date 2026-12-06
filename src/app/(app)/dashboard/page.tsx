@@ -4,7 +4,7 @@ import { getChildren, getSession, signedUrl } from "@/lib/session";
 import { recentTimeline, regressionFlags, startOfToday } from "@/lib/data";
 import { getDict } from "@/lib/i18n";
 import { ageFromBirthday, formatDate, formatDateTime } from "@/lib/utils";
-import { StatCard } from "@/components/ui/server";
+import { ModuleCard, StatCard } from "@/components/ui/server";
 import { Alert, Badge, EmptyState } from "@/components/ui";
 import { MarkReadButton } from "./MarkReadButton";
 import { AffirmationCard } from "@/components/AffirmationCard";
@@ -105,7 +105,7 @@ export default async function DashboardPage() {
 
       {regressions.length > 0 && (
         <Alert tone="warn" title="Possible change in skills noted">
-          You recorded {regressions.length === 1 ? "a milestone" : `${regressions.length} milestones`} moving to an earlier status ({regressions.slice(0, 2).map((r) => r.title).join(", ")}). Loss of previously observed skills should be discussed with your pediatrician for professional assessment. This is not a diagnosis.
+          You recorded {regressions.length === 1 ? "a milestone" : `${regressions.length} milestones`} moving to an earlier status ({regressions.slice(0, 2).map((r) => r.title).join(", ")}). Loss of previously observed skills should be discussed with your pediatrician for professional assessment. This is not a diagnosis. <Link href="/development/learn/when-to-talk" className="link">When to talk to your pediatrician →</Link>
         </Alert>
       )}
 
@@ -115,7 +115,7 @@ export default async function DashboardPage() {
         <h2 className="h2 mb-3">{d.quickLog}</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {QUICK.map((q) => (
-            <Link key={q.href} href={q.href} className={`flex min-h-20 flex-col justify-between rounded-2xl p-3.5 text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-md ${q.tone}`}>
+            <Link key={q.href} href={q.href} className={`flex min-h-20 flex-col justify-between rounded-2xl p-3.5 text-sm font-semibold transition duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${q.tone}`}>
               <span className="text-2xl" aria-hidden>{q.emoji}</span>{q.label[profile.language]}
             </Link>
           ))}
@@ -123,6 +123,13 @@ export default async function DashboardPage() {
       </section>
 
       <AffirmationCard lang={profile.language} startIndex={Math.floor(Date.now() / 86400000)} />
+
+      <section aria-label={profile.language === "fil" ? "Gabay at suporta" : "Guides and support"} className="grid gap-3 sm:grid-cols-2">
+        <ModuleCard href="/development" icon="🌱" tone="bg-sage" title={profile.language === "fil" ? "Pag-unawa sa development" : "Understanding development"}
+          description={profile.language === "fil" ? "Alamin, magmasid at maghanda sa konsultasyon" : "Learn, note what you see, prepare for visits"} />
+        <ModuleCard href="/specialists" icon="🩺" tone="bg-sky" title={profile.language === "fil" ? "Maghanap ng espesyalista" : "Find a specialist"}
+          description={profile.language === "fil" ? "Mga beripikadong propesyonal at appointments" : "Verified professionals and appointments"} />
+      </section>
 
       <section aria-label={d.todayOverview}>
         <h2 className="h2 mb-3">{d.todayOverview}</h2>
@@ -182,7 +189,7 @@ export default async function DashboardPage() {
 
           <section className="card">
             <h2 className="h2 mb-3 flex items-center gap-2"><CalendarClock className="h-5 w-5 text-lavender" />{d.upcoming}</h2>
-            {(appts.data ?? []).length === 0 ? <p className="text-sm text-muted">No upcoming appointments. <Link className="text-lavender-dark underline" href="/therapy?add=appointments">Add one</Link></p> : (
+            {(appts.data ?? []).length === 0 ? <p className="text-sm text-muted">No upcoming appointments. <Link className="link" href="/therapy?add=appointments">Add one</Link> · <Link className="link" href="/specialists/appointments">Specialist appointments</Link></p> : (
               <ul className="space-y-2">{appts.data!.map((a) => (
                 <li key={a.id} className="rounded-2xl bg-cream p-3 text-sm"><p className="font-medium">{a.title}</p><p className="text-xs text-muted">{formatDateTime(a.starts_at)}{a.provider ? ` · ${a.provider}` : ""}</p></li>
               ))}</ul>

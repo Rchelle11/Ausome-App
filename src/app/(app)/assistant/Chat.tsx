@@ -109,11 +109,11 @@ export function Chat({ childId, childName, conversations, remaining: initialRema
             ))}
           </ul>
         )}
-        <p className="mt-3 border-t border-[#f1edf7] pt-3 text-xs text-muted">{remaining} of {limit} AI messages left this month.</p>
+        <p className="mt-3 border-t border-line pt-3 text-xs text-muted">{remaining} of {limit} AI messages left this month.</p>
       </aside>
 
       <section className="card flex min-h-[60vh] flex-col p-0">
-        <div className="border-b border-[#f1edf7] p-4 text-xs text-muted">
+        <div className="border-b border-line p-4 text-xs text-muted">
           AI responses are general information based on what you&apos;ve recorded. They are not a diagnosis or medical advice and do not replace your pediatrician or therapists. In an emergency call <strong>911</strong> or go to the nearest hospital.
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
@@ -162,7 +162,7 @@ export function Chat({ childId, childName, conversations, remaining: initialRema
           <div ref={endRef} />
         </div>
         {error && <div className="px-4"><Alert tone="danger">{error}</Alert></div>}
-        <form className="flex gap-2 border-t border-[#f1edf7] p-3" onSubmit={(e) => { e.preventDefault(); send(input); }}>
+        <form className="flex gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); send(input); }}>
           <label htmlFor="ai-input" className="sr-only">Your question</label>
           <textarea id="ai-input" className="input min-h-11 flex-1 resize-none" rows={2} maxLength={4000} placeholder={`Ask about ${childName}…`} value={input}
             onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} disabled={busy || !configured || remaining <= 0} />

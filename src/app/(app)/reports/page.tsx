@@ -56,8 +56,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               {sec.table && (
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full min-w-[520px] text-left text-sm">
-                    <thead><tr className="border-b border-[#eee8f7] text-xs text-muted">{sec.table.head.map((h) => <th key={h} className="py-2 pr-3 font-medium">{h}</th>)}</tr></thead>
-                    <tbody>{sec.table.rows.map((r, j) => <tr key={j} className="border-b border-[#f6f3fa] align-top">{r.map((c, k) => <td key={k} className="py-2 pr-3">{c}</td>)}</tr>)}</tbody>
+                    <thead><tr className="border-b border-line text-xs text-muted">{sec.table.head.map((h) => <th key={h} className="py-2 pr-3 font-medium">{h}</th>)}</tr></thead>
+                    <tbody>{sec.table.rows.map((r, j) => <tr key={j} className="border-b border-line/60 align-top">{r.map((c, k) => <td key={k} className="py-2 pr-3">{c}</td>)}</tr>)}</tbody>
                   </table>
                 </div>
               )}

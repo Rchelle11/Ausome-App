@@ -76,7 +76,7 @@ export function Sharing({ childId, perms, origin }: { childId: string; perms: Pe
       <div className="card">
         <h3 className="mb-3 font-semibold">People with access</h3>
         {perms.length === 0 ? <p className="text-sm text-muted">Only you can see this child&apos;s information.</p> : (
-          <ul className="divide-y divide-[#f1edf7]">
+          <ul className="divide-y divide-line">
             {perms.map((p) => (
               <li key={p.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
                 <div className="flex-1 text-sm">

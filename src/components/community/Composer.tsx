@@ -138,7 +138,7 @@ export function Composer({ lang, userId, categories, group, initialType = "post"
             </label>
           </div>
         ) : (
-          <label className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#e4dff0] px-4 py-5 text-sm text-muted hover:border-lavender", uploading && "pointer-events-none")}>
+          <label className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line px-4 py-5 text-sm text-muted hover:border-lavender", uploading && "pointer-events-none")}>
             {uploading ? <Spinner /> : <ImagePlus className="h-5 w-5" />}
             {uploading ? (fil ? "Ina-upload…" : "Uploading…") : (fil ? "Magdagdag ng litrato" : "Add a photo")}
             <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />

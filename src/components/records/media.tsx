@@ -51,7 +51,7 @@ export function FileInput({ childId, area, value, onChange, accept }: { childId:
           <button type="button" className="btn-ghost min-h-9 px-3" onClick={() => onChange(null)}><X className="h-4 w-4" />Remove</button>
         </div>
       ) : (
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#e4dff0] px-4 py-5 text-sm text-muted hover:border-lavender">
+        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line px-4 py-5 text-sm text-muted hover:border-lavender">
           {busy ? <Spinner /> : <Upload className="h-4 w-4" />}
           {busy ? "Uploading…" : "Choose a file (stored privately)"}
           <input type="file" className="sr-only" accept={accept} disabled={busy} onChange={async (e) => {

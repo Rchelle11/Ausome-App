@@ -102,7 +102,7 @@ export function ProApplyForm({ lang, userId, current }: { lang: Lang; userId: st
       <label className="block"><span className="label">{fil ? "Maikling bio (makikita ng mga magulang)" : "Short bio (shown to parents)"}</span><textarea className="input min-h-20" value={v.bio} onChange={set("bio")} maxLength={1000} /></label>
       <div>
         <span className="label">{fil ? "Kopya ng lisensya (opsyonal, pribado)" : "Copy of licence (optional, private)"}</span>
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#e4dff0] px-4 py-4 text-sm text-muted hover:border-lavender">
+        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line px-4 py-4 text-sm text-muted hover:border-lavender">
           {uploading ? <Spinner /> : <FileUp className="h-5 w-5" />}
           {doc ? (fil ? "Na-upload ✓ — pindutin para palitan" : "Uploaded ✓ — tap to replace") : (fil ? "Pumili ng PDF o larawan" : "Choose a PDF or image")}
           <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => {

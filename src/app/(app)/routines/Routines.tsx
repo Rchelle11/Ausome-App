@@ -184,7 +184,7 @@ export function Routines({ childId, routines, logs, canEdit }: { childId: string
             </>
           )}
 
-          <div className="mt-5 border-t border-[#f1edf7] pt-4">
+          <div className="mt-5 border-t border-line pt-4">
             <p className="mb-2 text-sm font-semibold">Last 14 days</p>
             <div className="flex gap-1">
               {Array.from({ length: 14 }, (_, i) => {

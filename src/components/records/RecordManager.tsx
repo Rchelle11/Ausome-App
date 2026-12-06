@@ -121,7 +121,7 @@ export function RecordManager({ moduleKey, childId, records, canEdit, title, pre
                   <ChevronDown className={cn("mt-1 h-5 w-5 shrink-0 text-muted transition", isOpen && "rotate-180")} aria-hidden />
                 </div>
                 {isOpen && (
-                  <div className="mt-3 border-t border-[#f1edf7] pt-3">
+                  <div className="mt-3 border-t border-line pt-3">
                     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                       {details.map((f) => (
                         <div key={f.name} className={f.type === "textarea" ? "sm:col-span-2" : ""}>

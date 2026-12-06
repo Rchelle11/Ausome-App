@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
-import { ChevronDown, LogOut, Menu, Plus, Shield, X } from "lucide-react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { Briefcase, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Shield, X } from "lucide-react";
 import { BOTTOM_NAV, NAV_GROUPS } from "./nav";
 import { Icon } from "./Icon";
 import { getDict, type Lang } from "@/lib/i18n";
@@ -66,12 +66,16 @@ function ChildSwitcher({ items, activeId, compact }: { items: ChildLite[]; activ
   );
 }
 
-export function AppShell({ children, lang, items, activeId, isAdmin, displayName }: {
-  children: ReactNode; lang: Lang; items: ChildLite[]; activeId: string | null; isAdmin: boolean; displayName: string;
+export function AppShell({ children, lang, items, activeId, isAdmin, isPro = false, displayName }: {
+  children: ReactNode; lang: Lang; items: ChildLite[]; activeId: string | null; isAdmin: boolean; isPro?: boolean; displayName: string;
 }) {
   const d = getDict(lang);
   const path = usePathname();
   const [more, setMore] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => { setCollapsed(localStorage.getItem("ls_sidebar") === "collapsed"); }, []);
+  const toggleSidebar = () => setCollapsed((c) => { localStorage.setItem("ls_sidebar", c ? "open" : "collapsed"); return !c; });
+  useEffect(() => { setMore(false); }, [path]);
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
 
   const signOut = async () => {
@@ -82,41 +86,51 @@ export function AppShell({ children, lang, items, activeId, isAdmin, displayName
   const groupTitle = (g: (typeof NAV_GROUPS)[number]) => (g.key ? d[g.key] : null);
 
   return (
-    <div className="min-h-dvh lg:pl-72">
+    <div className={cn("min-h-dvh transition-[padding] duration-200", collapsed ? "lg:pl-20" : "lg:pl-72")}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2">Skip to content</a>
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-[#f1ebe2] bg-white/80 px-4 py-5 backdrop-blur lg:flex">
-        <Logo className="px-2" />
-        <div className="mt-5"><ChildSwitcher items={items} activeId={activeId} /></div>
-        <nav className="mt-4 flex-1 space-y-4 overflow-y-auto pr-1" aria-label="Main">
+      {/* Desktop sidebar (collapsible) */}
+      <aside className={cn("fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-white/85 py-5 backdrop-blur transition-[width] duration-200 lg:flex", collapsed ? "w-20 px-3" : "w-72 px-4")}>
+        <div className={cn("flex items-center", collapsed ? "flex-col gap-3" : "justify-between")}>
+          <Logo className={cn("px-2", collapsed && "px-0 [&>span:last-child]:hidden")} />
+          <button type="button" onClick={toggleSidebar} className="icon-btn h-9 w-9 text-muted" aria-label={collapsed ? d.expand : d.collapse} title={collapsed ? d.expand : d.collapse} aria-expanded={!collapsed}>
+            {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+          </button>
+        </div>
+        {!collapsed && <div className="mt-5"><ChildSwitcher items={items} activeId={activeId} /></div>}
+        <nav className="mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1" aria-label="Main">
           {NAV_GROUPS.map((g, gi) => (
             <div key={gi}>
-              {groupTitle(g) && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted">{groupTitle(g)}</p>}
+              {groupTitle(g) && (collapsed ? <hr className="mx-2 mb-2 border-line" /> : <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted">{groupTitle(g)}</p>)}
               <div className="space-y-0.5">
                 {g.items.map((n) => (
-                  <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
-                    className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                  <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined} title={collapsed ? d[n.key] : undefined}
+                    className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-200",
+                      collapsed && "justify-center px-0",
                       isActive(n.href) ? "bg-lavender text-white shadow-sm"
-                        : n.highlight ? "bg-lavender-soft font-semibold text-lavender-dark hover:bg-lavender hover:text-white"
+                        : n.highlight ? "bg-lavender-soft font-semibold text-lavender-dark hover:bg-[#e5dcf3]"
                         : "text-ink hover:bg-lavender-soft")}>
-                    <Icon name={n.icon} className="h-[18px] w-[18px]" />{d[n.key]}
+                    <Icon name={n.icon} className="h-[18px] w-[18px] shrink-0" /><span className={cn(collapsed && "sr-only")}>{d[n.key]}</span>
                   </Link>
                 ))}
               </div>
             </div>
           ))}
+          {(isPro || isAdmin) && <hr className="mx-2 border-line" />}
+          {isPro && (
+            <Link href="/pro" aria-current={isActive("/pro") ? "page" : undefined} title={collapsed ? d.proPortal : undefined} className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors", collapsed && "justify-center px-0", isActive("/pro") ? "bg-lavender text-white" : "text-ink hover:bg-lavender-soft")}><Briefcase className="h-[18px] w-[18px] shrink-0" /><span className={cn(collapsed && "sr-only")}>{d.proPortal}</span></Link>
+          )}
           {isAdmin && (
-            <Link href="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink hover:bg-lavender-soft"><Shield className="h-[18px] w-[18px]" />{d.admin}</Link>
+            <Link href="/admin" aria-current={isActive("/admin") ? "page" : undefined} title={collapsed ? d.admin : undefined} className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors", collapsed && "justify-center px-0", isActive("/admin") ? "bg-lavender text-white" : "text-ink hover:bg-lavender-soft")}><Shield className="h-[18px] w-[18px] shrink-0" /><span className={cn(collapsed && "sr-only")}>{d.admin}</span></Link>
           )}
         </nav>
-        <div className="mt-3 flex items-center justify-between border-t border-[#f1ebe2] pt-3 text-sm">
-          <span className="truncate text-muted">{displayName}</span>
-          <button onClick={signOut} className="btn-ghost min-h-9 px-3"><LogOut className="h-4 w-4" />{d.signOut}</button>
+        <div className={cn("mt-3 flex items-center border-t border-line pt-3 text-sm", collapsed ? "justify-center" : "justify-between")}>
+          {!collapsed && <span className="truncate text-muted">{displayName}</span>}
+          <button onClick={signOut} className={cn("btn-ghost min-h-10 px-3", collapsed && "w-11 px-0")} title={d.signOut} aria-label={collapsed ? d.signOut : undefined}><LogOut className="h-4 w-4" />{!collapsed && d.signOut}</button>
         </div>
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-[#f1ebe2] bg-cream/90 px-3 py-2 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-cream/90 px-3 py-2 backdrop-blur lg:hidden">
         <Logo className="shrink-0 [&>span:last-child]:hidden sm:[&>span:last-child]:inline" />
         <div className="min-w-0 flex-1"><ChildSwitcher items={items} activeId={activeId} compact /></div>
       </header>
@@ -124,16 +138,16 @@ export function AppShell({ children, lang, items, activeId, isAdmin, displayName
       <main id="main" className="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
 
       {/* Mobile bottom nav: Home, Journal, big Help, For You, Menu */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#f1ebe2] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary">
         {BOTTOM_NAV.map((n) => n.highlight ? (
           <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
-            className="flex min-h-16 flex-col items-center justify-end gap-1 pb-1.5 text-[11px] font-bold text-lavender-dark">
-            <span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-lavender text-white shadow-lg ring-4 ring-white"><Icon name={n.icon} className="h-7 w-7" /></span>
+            className="flex min-h-16 flex-col items-center justify-end gap-1 pb-1.5 text-[11px] font-bold text-lavender-dark transition-transform active:scale-95">
+            <span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-lavender-strong text-white shadow-lg ring-4 ring-white"><Icon name={n.icon} className="h-7 w-7" /></span>
             {d[n.key]}
           </Link>
         ) : (
           <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
-            className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium", isActive(n.href) ? "text-lavender-dark" : "text-muted")}>
+            className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-transform active:scale-95", isActive(n.href) ? "text-lavender-dark" : "text-muted")}>
             <span className={cn("flex h-8 w-12 items-center justify-center rounded-full", isActive(n.href) && "bg-lavender-soft")}><Icon name={n.icon} className="h-5 w-5" /></span>
             {d[n.key]}
           </Link>
@@ -157,12 +171,13 @@ export function AppShell({ children, lang, items, activeId, isAdmin, displayName
                   <div className="grid grid-cols-3 gap-2">
                     {g.items.map((n) => (
                       <Link key={n.href} href={n.href} onClick={() => setMore(false)}
-                        className={cn("flex flex-col items-center gap-1.5 rounded-2xl p-3 text-center text-xs font-medium",
+                        className={cn("flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl p-3 text-center text-xs font-medium transition-transform active:scale-[0.97]",
                           isActive(n.href) ? "bg-lavender text-white" : n.highlight ? "bg-lavender-soft font-bold text-lavender-dark ring-2 ring-lavender" : "bg-lavender-soft/60")}>
                         <Icon name={n.icon} className="h-5 w-5" />{d[n.key]}
                       </Link>
                     ))}
-                    {g.key === "groupAccount" && isAdmin && <Link href="/admin" onClick={() => setMore(false)} className="flex flex-col items-center gap-1.5 rounded-2xl bg-lavender-soft/60 p-3 text-xs font-medium"><Shield className="h-5 w-5" />{d.admin}</Link>}
+                    {g.key === "groupAccount" && isPro && <Link href="/pro" onClick={() => setMore(false)} className="flex flex-col items-center gap-1.5 rounded-2xl bg-lavender-soft/60 p-3 text-xs font-medium active:scale-[0.98]"><Briefcase className="h-5 w-5" />{d.proPortal}</Link>}
+                    {g.key === "groupAccount" && isAdmin && <Link href="/admin" onClick={() => setMore(false)} className="flex flex-col items-center gap-1.5 rounded-2xl bg-lavender-soft/60 p-3 text-xs font-medium active:scale-[0.98]"><Shield className="h-5 w-5" />{d.admin}</Link>}
                   </div>
                 </section>
               ))}

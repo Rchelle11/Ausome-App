@@ -350,5 +350,247 @@ delete from public.community_members where user_id = '00000000-0000-0000-0000-00
 select pg_temp.assert((select count(*) from public.community_posts where author_id = '00000000-0000-0000-0000-00000000000a') = 0, 'leaving removes your posts');
 select pg_temp.assert((select count(*) from public.community_posts) = 0, 'after leaving, community is hidden again');
 
+
+-- ===========================================================================
+-- Understanding My Child's Development
+-- ===========================================================================
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.developmental_guide_questions) = 18, 'parents can read observation questions');
+select pg_temp.assert((select count(*) from public.developmental_guide_content where section = 'age_guide') = 8, 'eight age guides published');
+select pg_temp.assert((select count(*) from public.developmental_guide_content where review_status = 'unreviewed') = 31, 'content starts as awaiting professional review');
+insert into public.parent_observation_sessions (id, child_id, child_age_months) values ('99999999-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 40);
+insert into public.parent_observation_answers (session_id, child_id, question_id, answer, notes)
+  select '99999999-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', id, 'sometimes', 'Looks when called at home, not at the park' from public.developmental_guide_questions where key = 'responds_name';
+do $$ begin
+  insert into public.observation_summaries (session_id, child_id, summary) values ('99999999-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '{"developing":[],"risk_score":42}');
+  raise exception 'expected summary guard';
+exception when others then
+  if sqlerrm not like 'SUMMARY_FIELD_NOT_ALLOWED%' then raise; end if;
+  raise notice 'ok - summaries cannot carry scores or extra fields';
+end $$;
+insert into public.observation_summaries (session_id, child_id, summary) values ('99999999-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '{"developing":[],"observe":[{"key":"responds_name"}],"regression":false}');
+do $$ begin
+  insert into public.developmental_guide_content (slug, section, title_en, title_fil) values ('fake', 'lesson', 'Fake', 'Fake');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - parents cannot write guide content';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.parent_observation_sessions) = 0 and (select count(*) from public.parent_observation_answers) = 0
+  and (select count(*) from public.observation_summaries) = 0, 'other families cannot see observation guide answers');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+insert into public.content_review_records (content_id, reviewer_name, reviewer_credentials, decision, comments)
+  select id, 'Sample Reviewer', 'Developmental Pediatrician (test)', 'approved', 'Accurate' from public.developmental_guide_content where slug = 'what-is-autism';
+select pg_temp.assert((select review_status = 'approved' and reviewer_name = 'Sample Reviewer' from public.developmental_guide_content where slug = 'what-is-autism'), 'approved review shows reviewer on content');
+update public.developmental_guide_content set summary_en = 'Edited summary' where slug = 'what-is-autism';
+select pg_temp.assert((select review_status = 'in_review' and version = 2 from public.developmental_guide_content where slug = 'what-is-autism'), 'editing approved content sends it back for review');
+
+-- ===========================================================================
+-- Find a Specialist
+-- ===========================================================================
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+set role authenticated;
+
+-- A professional creates a listing: always starts as draft, not public
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+insert into public.specialists (id, user_id, category_id, full_name, status, focus_areas, languages, offers_online)
+  select 'aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000009', id, 'Maria Santos', 'verified', array['autism_support', 'speech_delay'], array['en', 'fil'], true
+  from public.specialist_categories where slug = 'developmental-pediatrician';
+select pg_temp.assert((select status from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'draft', 'new listing starts as draft');
+insert into public.specialist_credentials (id, specialist_id, credential_type, title, issuing_body, credential_number, is_primary, status, expires_on)
+  values ('aaaaaaaa-0000-0000-0000-0000000000c1', 'aaaaaaaa-0000-0000-0000-000000000001', 'prc_license', 'Physician licence', 'PRC', '0123456', true, 'verified', current_date + 400);
+insert into public.specialist_credentials (specialist_id, credential_type, title, issuing_body)
+  values ('aaaaaaaa-0000-0000-0000-000000000001', 'autism_training', 'Autism assessment course', 'Training institute');
+select pg_temp.assert((select status from public.specialist_credentials where id = 'aaaaaaaa-0000-0000-0000-0000000000c1') = 'pending', 'professional cannot self-verify a credential');
+insert into public.specialist_services (specialist_id, service) values ('aaaaaaaa-0000-0000-0000-000000000001', 'autism_assessment');
+insert into public.specialist_clinics (id, specialist_id, name, verified_at) values ('aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-0000-0000-0000-000000000001', 'Sample Clinic', now());
+select pg_temp.assert((select verified_at is null from public.specialist_clinics where id = 'aaaaaaaa-0000-0000-0000-0000000000a1'), 'professional cannot self-verify a clinic');
+insert into public.clinic_locations (clinic_id, specialist_id, address_line, city, region, latitude, longitude)
+  values ('aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-0000-0000-0000-000000000001', '123 Sample St', 'Quezon City', 'NCR', 14.65, 121.05);
+insert into public.specialist_availability (specialist_id, weekday, start_time, end_time, source, verified_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000001', 2, '13:00', '17:00', 'booking_provider', now());
+select pg_temp.assert((select source = 'clinic_schedule' and verified_at is null from public.specialist_availability where specialist_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'professionals cannot mark hours as live booking slots or as verified');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.specialists) = 0, 'unverified listing is not visible to parents');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+select public.specialist_submit('aaaaaaaa-0000-0000-0000-000000000001');
+do $$ begin
+  perform public.specialist_review_listing('aaaaaaaa-0000-0000-0000-000000000001', 'verified', 'I am great');
+  raise exception 'expected forbidden';
+exception when others then
+  if sqlerrm <> 'Forbidden' then raise; end if;
+  raise notice 'ok - professionals cannot verify their own listing';
+end $$;
+
+-- Admin verification workflow
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+do $$ begin
+  perform public.specialist_review_listing('aaaaaaaa-0000-0000-0000-000000000001', 'verified', 'Looks complete');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'PRIMARY_CREDENTIAL_NOT_VERIFIED' then raise; end if;
+  raise notice 'ok - listing cannot be verified before its licence';
+end $$;
+do $$ begin
+  perform public.specialist_review_credential('aaaaaaaa-0000-0000-0000-0000000000c1', 'verified', 'prc_online', '');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'NOTES_REQUIRED' then raise; end if;
+  raise notice 'ok - verification needs a note on how it was checked';
+end $$;
+select public.specialist_review_credential('aaaaaaaa-0000-0000-0000-0000000000c1', 'verified', 'prc_online', 'Checked on PRC online verification');
+select public.specialist_review_listing('aaaaaaaa-0000-0000-0000-000000000001', 'verified', 'Licence verified; profile reviewed');
+select pg_temp.assert((select count(*) from public.specialist_verifications where specialist_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 3, 'submission and reviews are logged');
+
+-- Parent view: listing visible, credential details private, licence masked
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.specialists) = 1, 'verified listing visible to parents');
+select pg_temp.assert((select count(*) from public.specialist_credentials) = 0, 'credential records (numbers, documents) are private');
+select pg_temp.assert((select count(*) from public.specialist_public_credentials('aaaaaaaa-0000-0000-0000-000000000001')) = 1, 'only verified credentials are shown publicly');
+select pg_temp.assert((select bool_and(number_hint not like '%0123456%') from public.specialist_public_credentials('aaaaaaaa-0000-0000-0000-000000000001')), 'licence number is masked');
+select pg_temp.assert(not exists (select 1 from public.specialist_public_credentials('aaaaaaaa-0000-0000-0000-000000000001') where credential_type = 'autism_training'),
+  'verified licence does not imply verified autism training');
+select pg_temp.assert((select count(*) from public.specialist_search(p_category => 'developmental-pediatrician')) = 1, 'search by category');
+select pg_temp.assert((select count(*) from public.specialist_search(p_concern => 'autism_assessment')) = 1, 'search by autism assessment');
+select pg_temp.assert((select count(*) from public.specialist_search(p_region => 'R7')) = 0, 'search by region');
+select pg_temp.assert((select count(*) from public.specialist_search(p_available => true)) = 0, 'unverified hours are not "verified availability"');
+select pg_temp.assert((select distance_km from public.specialist_search(p_lat => 14.6, p_lng => 121.0)) < 10, 'location-aware distance');
+insert into public.specialist_favorites (specialist_id) values ('aaaaaaaa-0000-0000-0000-000000000001');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.specialist_favorites) = 0, 'saved specialists are private');
+
+-- Scope: therapy professions cannot list autism assessment
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000f', 'parent.f@example.com');
+insert into public.specialists (id, user_id, category_id, full_name)
+  select 'aaaaaaaa-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000f', id, 'Sample SLP' from public.specialist_categories where slug = 'speech-language-pathologist';
+do $$ begin
+  insert into public.specialist_services (specialist_id, service) values ('aaaaaaaa-0000-0000-0000-000000000002', 'autism_assessment');
+  raise exception 'expected scope error';
+exception when others then
+  if sqlerrm <> 'SERVICE_NOT_IN_SCOPE' then raise; end if;
+  raise notice 'ok - non-diagnosing professions cannot list autism assessment';
+end $$;
+
+-- Identity change sends a verified listing back to review; fee edits clear verification
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+update public.specialists set full_name = 'Dr. Maria Santos-Reyes' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.assert((select status from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'under_review', 'name change needs re-verification');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.specialists) = 0, 'listing under review is hidden');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select public.specialist_review_listing('aaaaaaaa-0000-0000-0000-000000000001', 'verified', 'Name change confirmed with PRC record');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+update public.specialists set fee_min = 2500, fee_max = 3000, accepts_app_requests = true, accepts_record_sharing = true where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select public.specialist_verify_detail('fees', 'aaaaaaaa-0000-0000-0000-000000000001', true, 'Confirmed with clinic by phone');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+update public.specialists set fee_max = 3500 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.assert((select fees_verified_at is null from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'changing fees clears fee verification');
+
+-- Appointment request in the app
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+insert into public.appointment_requests (id, child_id, specialist_id, channel, child_label, reason, status, concerns)
+  values ('aaaaaaaa-0000-0000-0000-0000000000e1', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'in_app', 'Ami', 'Speech concerns', 'confirmed', array['speech_delay']);
+
+select pg_temp.assert((select status from public.appointment_requests where id = 'aaaaaaaa-0000-0000-0000-0000000000e1') = 'sent', 'parent cannot pre-confirm a request');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.appointment_requests) = 0, 'other parents cannot see requests');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+select pg_temp.assert((select count(*) from public.appointment_requests) = 1, 'professional sees requests sent to them');
+select pg_temp.assert((select count(*) from public.notifications where title = 'New appointment request') = 1, 'professional is notified');
+select pg_temp.assert((select count(*) from public.child_profiles) = 0, 'a request does not expose the child profile');
+do $$ begin
+  update public.appointment_requests set status = 'confirmed' where id = 'aaaaaaaa-0000-0000-0000-0000000000e1';
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'CONFIRMED_TIME_REQUIRED' then raise; end if;
+  raise notice 'ok - confirming needs a date and time';
+end $$;
+update public.appointment_requests set status = 'confirmed', confirmed_starts_at = now() + interval '7 days', confirmed_mode = 'in_person',
+  professional_message = 'See you Tuesday', reason = 'changed by pro' where id = 'aaaaaaaa-0000-0000-0000-0000000000e1';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select reason from public.appointment_requests where id = 'aaaaaaaa-0000-0000-0000-0000000000e1') = 'Speech concerns', 'professional cannot edit the parent''s request');
+select pg_temp.assert((select count(*) from public.appointments where specialist_id = 'aaaaaaaa-0000-0000-0000-000000000001' and status = 'scheduled') = 1, 'confirmed request becomes an appointment');
+
+-- Consent-based record sharing
+do $$ begin
+  insert into public.child_record_shares (child_id, specialist_id, child_label, expires_at) values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'Ami', now() + interval '2 years');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'INVALID_EXPIRY' then raise; end if;
+  raise notice 'ok - shares must expire within a year';
+end $$;
+insert into public.child_record_shares (id, child_id, specialist_id, child_label, expires_at, records_from)
+  values ('aaaaaaaa-0000-0000-0000-0000000000d1', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'Ami', now() + interval '30 days', current_date - 365);
+insert into public.shared_record_permissions (share_id, record_type) values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'milestones');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+do $$ begin
+  insert into public.child_record_shares (child_id, specialist_id, child_label, expires_at) values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'X', now() + interval '1 day');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm not like '%row-level security%' and sqlerrm <> 'ONLY_OWNER_CAN_SHARE' then raise; end if;
+  raise notice 'ok - only the child''s parent can share records';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+select pg_temp.assert(jsonb_array_length(public.specialist_shared_records('aaaaaaaa-0000-0000-0000-0000000000d1', 'milestones') -> 'milestones') = 1, 'professional reads shared milestones');
+do $$ begin
+  perform public.specialist_shared_records('aaaaaaaa-0000-0000-0000-0000000000d1', 'feeding');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'RECORD_TYPE_NOT_SHARED' then raise; end if;
+  raise notice 'ok - professional cannot read record types the parent did not tick';
+end $$;
+select pg_temp.assert((select count(*) from public.feeding_observations) = 0 and (select count(*) from public.developmental_milestones) = 0,
+  'professional has no direct access to child tables');
+insert into public.professional_notes (id, share_id, specialist_id, child_id, note_type, title, body)
+  values ('aaaaaaaa-0000-0000-0000-0000000000f1', 'aaaaaaaa-0000-0000-0000-0000000000d1', 'aaaaaaaa-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 'therapy_goal', 'Request with gestures', 'Use reach + look to request preferred items');
+select pg_temp.assert((select specialist_id = 'aaaaaaaa-0000-0000-0000-000000000001' and child_id = '11111111-1111-1111-1111-111111111111' and goal_status = 'active'
+  from public.professional_notes where id = 'aaaaaaaa-0000-0000-0000-0000000000f1'), 'note is tied to the share, not to ids the professional supplies');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.professional_notes) = 0, 'private clinical notes stay with the professional');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+update public.professional_notes set shared_with_parent = true where id = 'aaaaaaaa-0000-0000-0000-0000000000f1';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.professional_notes) = 1, 'parent sees notes the professional shared');
+select pg_temp.assert((select count(*) from public.professional_access_logs where action = 'view') = 1
+  and (select count(*) from public.professional_access_logs where action like 'note_%') = 2, 'every professional access is logged for the parent');
+update public.child_record_shares set status = 'revoked' where id = 'aaaaaaaa-0000-0000-0000-0000000000d1';
+update public.child_record_shares set status = 'active' where id = 'aaaaaaaa-0000-0000-0000-0000000000d1';
+select pg_temp.assert((select status from public.child_record_shares where id = 'aaaaaaaa-0000-0000-0000-0000000000d1') = 'revoked', 'a revoked share cannot be reactivated');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+do $$ begin
+  perform public.specialist_shared_records('aaaaaaaa-0000-0000-0000-0000000000d1', 'milestones');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm <> 'SHARE_NOT_ACTIVE' then raise; end if;
+  raise notice 'ok - revoking stops access immediately';
+end $$;
+do $$ begin
+  insert into public.professional_notes (share_id, specialist_id, child_id, note_type, title, body)
+    values ('aaaaaaaa-0000-0000-0000-0000000000d1', 'aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'progress', 'x', 'after revoke');
+  raise exception 'expected error';
+exception when others then
+  if sqlerrm not like '%row-level security%' and sqlerrm <> 'SHARE_NOT_ACTIVE' then raise; end if;
+  raise notice 'ok - no new notes after revocation';
+end $$;
+
+-- Storage: credential documents are private to the professional and admins
+insert into storage.objects (bucket_id, name) values ('specialist-credentials', 'aaaaaaaa-0000-0000-0000-000000000001/licence.pdf');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'specialist-credentials') = 0, 'parents cannot see credential documents');
+
+-- Expiry monitoring
+reset role;
+-- simulate time passing (bypassing the edit guard, which would otherwise reset the credential to pending)
+select set_config('littlesteps.internal', 'on', false);
+update public.specialist_credentials set expires_on = current_date - 1 where id = 'aaaaaaaa-0000-0000-0000-0000000000c1';
+select set_config('littlesteps.internal', '', false);
+set role authenticated;
+select pg_temp.assert((select count(*) from public.specialists) = 0, 'expired licence hides the listing immediately');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select pg_temp.assert(public.specialist_check_expiry() = 1, 'expiry check marks expired credentials');
+select pg_temp.assert((select status from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'expired', 'listing status becomes expired');
+
 reset role;
 \echo ALL RLS TESTS PASSED

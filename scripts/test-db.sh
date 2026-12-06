@@ -23,5 +23,7 @@ echo "$OUT" | grep -E "ok -|PASSED|ERROR|FAILED" | sed -E 's/^psql:[^ ]+ (NOTICE
 if [ $CODE -eq 0 ]; then
   "${PSQL[@]}" -f "$ROOT/supabase/seed_community_dev.sql"
   echo "dev sample community seed loads: $("${PSQL[@]}" -tA -c "select count(*) from public.community_posts where is_seed")" sample posts
+  "${PSQL[@]}" -f "$ROOT/supabase/seed_specialists_dev.sql"
+  echo "dev sample specialists load: $("${PSQL[@]}" -tA -c "select count(*) from public.specialists where is_seed and public.specialist_listed(id)")" listed samples
 fi
 exit $CODE

@@ -31,12 +31,14 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: "groupGrowth",
     items: [
+      { href: "/development", key: "development", icon: "Sprout" },
       { href: "/milestones", key: "milestones", icon: "Flag" },
       { href: "/emotions", key: "emotions", icon: "Smile" },
       { href: "/sensory", key: "sensory", icon: "Sparkles" },
       { href: "/daily-living", key: "dailyLiving", icon: "Shirt" },
       { href: "/learning", key: "learning", icon: "Puzzle" },
       { href: "/therapy", key: "therapy", icon: "Stethoscope" },
+      { href: "/specialists", key: "specialists", icon: "UserSearch" },
     ],
   },
   {

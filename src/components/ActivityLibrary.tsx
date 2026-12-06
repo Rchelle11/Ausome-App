@@ -70,7 +70,7 @@ export function ActivityLibrary({ library, activities, completions, childId, can
       <div className="card">
         <h3 className="h2 mb-3">Completion history</h3>
         {completions.length === 0 ? <p className="text-sm text-muted">Activities you log will appear here.</p> : (
-          <ul className="divide-y divide-[#f1edf7]">{completions.slice(0, 30).map((c) => {
+          <ul className="divide-y divide-line">{completions.slice(0, 30).map((c) => {
             const a = activities.find((x) => x.id === c.activity_id);
             return (
               <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm">

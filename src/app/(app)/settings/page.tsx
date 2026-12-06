@@ -32,7 +32,7 @@ export default async function SettingsPage() {
         <p className="mb-3 text-sm text-muted">Your current plan: <strong>{PLANS.find((p) => p.tier === appUser.subscription_tier)?.name ?? humanize(appUser.subscription_tier)}</strong>. Online payment isn&apos;t available yet — plan changes are made by the LittleSteps team.</p>
         <div className="grid gap-3 md:grid-cols-3">
           {PLANS.map((p) => (
-            <div key={p.tier} className={`rounded-2xl border p-4 ${p.tier === appUser.subscription_tier ? "border-lavender bg-lavender-soft" : "border-[#eee8f7]"}`}>
+            <div key={p.tier} className={`rounded-2xl border p-4 ${p.tier === appUser.subscription_tier ? "border-lavender bg-lavender-soft" : "border-line"}`}>
               <div className="mb-1 flex items-center justify-between"><span className="font-semibold">{p.name}</span>{p.tier === appUser.subscription_tier && <Badge tone="lavender">Current</Badge>}</div>
               <ul className="space-y-1 text-sm text-muted"><li>{p.children}</li><li>{p.ai}</li><li>{p.extras}</li></ul>
             </div>
@@ -47,7 +47,7 @@ export default async function SettingsPage() {
             {shared.map((s) => {
               const c = (Array.isArray(s.child_profiles) ? s.child_profiles[0] : s.child_profiles) as { name: string } | null;
               return (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eee8f7] p-3 text-sm">
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm">
                   <div><div className="font-medium">{c?.name ?? "Child"}</div><div className="text-xs text-muted">{humanize(s.role)} · {s.permission_level === "edit" ? "Can add & edit" : "View only"}{s.areas ? ` · ${(s.areas as string[]).map(humanize).join(", ")}` : " · All areas"}</div></div>
                   <LeaveButton id={s.id} />
                 </li>
