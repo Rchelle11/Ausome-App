@@ -822,5 +822,43 @@ select pg_temp.assert((select child_id from public.child_diagnosis_profiles wher
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
 select pg_temp.assert((select count(*) from public.audit_logs where table_name = 'child_diagnosis_profiles') >= 2, 'condition changes audited');
 
+-- Phase 5: analytics, recruitment, founding, support, export, deletion
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select pg_temp.assert((public.admin_platform_stats() ->> 'parents')::int >= 2, 'admin platform stats');
+insert into public.recruitment_prospects (full_name, profession, city, status) values ('Dra. Test Prospect', 'Developmental pediatrician', 'Cebu City', 'prospect');
+update public.recruitment_prospects set status = 'contacted' where full_name = 'Dra. Test Prospect';
+select pg_temp.assert((select count(*) from public.recruitment_activity where kind = 'status' and to_status = 'contacted') = 1, 'recruitment status changes are logged');
+select public.admin_set_founding('aaaaaaaa-0000-0000-0000-000000000001', true);
+select pg_temp.assert((select founding_professional and founding_since is not null from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'admin can mark a Founding Professional');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009', 'pro.g@example.com');
+update public.specialists set founding_professional = false where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select pg_temp.assert((select founding_professional from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'professionals cannot change the founding flag');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select count(*) from public.recruitment_prospects) = 0, 'parents cannot see the recruitment CRM');
+do $$ begin perform public.admin_platform_stats(); raise exception 'expected error';
+exception when others then if sqlerrm <> 'Forbidden' then raise; end if; raise notice 'ok - parents cannot see platform analytics'; end $$;
+insert into public.support_requests (category, subject, body) values ('billing', 'Question about Plus', 'How do I renew my plan?');
+do $$ begin
+  insert into public.support_requests (user_id, category, subject, body) values ('00000000-0000-0000-0000-00000000000a', 'other', 'spoof', 'spoofed request');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - support requests cannot be filed for someone else';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+select pg_temp.assert((select count(*) from public.support_requests) = 0, 'support requests are private');
+select pg_temp.assert((public.export_my_data() -> 'child_profiles') is not null and (public.export_my_data() -> 'feeding_observations') is not null, 'export includes the parent''s children and records');
+select pg_temp.assert(not ((public.export_my_data()::text) like '%Papa B%'), 'export excludes other parents'' data');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
+select public.admin_reply_support((select id from public.support_requests limit 1), 'resolved', 'Go to Plan and billing, then Renew now.');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
+select pg_temp.assert((select admin_reply is not null and status = 'resolved' from public.support_requests limit 1), 'support reply visible to the parent');
+
+-- Account deletion removes the account and everything it owns
 reset role;
+delete from auth.users where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.assert(not exists (select 1 from public.users where id = '00000000-0000-0000-0000-00000000000b')
+  and not exists (select 1 from public.community_members where user_id = '00000000-0000-0000-0000-00000000000b')
+  and not exists (select 1 from public.support_requests where user_id = '00000000-0000-0000-0000-00000000000b'), 'account deletion cascades');
+delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.assert(not exists (select 1 from public.child_profiles where owner_id = '00000000-0000-0000-0000-00000000000a'), 'deleting a parent deletes their children''s records');
+
 \echo ALL RLS TESTS PASSED

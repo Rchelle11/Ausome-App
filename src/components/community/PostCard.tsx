@@ -13,25 +13,33 @@ import { ReportDialog } from "./ReportDialog";
 
 export type PostView = {
   id: string; title: string | null; body: string; type: "post" | "question" | "professional"; status: string; note: string | null; isSeed: boolean;
-  createdAt: string; editedAt: string | null; authorId: string; isMine: boolean; authorName: string; profession: string | null;
+  createdAt: string; editedAt: string | null; authorId: string; isMine: boolean; authorName: string; profession: string | null; specialistId?: string | null; founding?: boolean;
   category: { slug: string; name_en: string; name_fil: string; emoji: string } | null;
   group: { slug: string; name_en: string; name_fil: string; emoji: string } | null;
   commentCount: number; counts: Record<ReactionKind, number>; mine: ReactionKind[]; saved: boolean; imageUrl: string | null;
   when: string;
 };
 
-export function AuthorLine({ name, profession, lang, t, when, edited }: { name: string; profession: string | null; lang: Lang; t: CommunityText; when: string; edited?: boolean }) {
+export function AuthorLine({ name, profession, lang, t, when, edited, specialistId, founding }: {
+  name: string; profession: string | null; lang: Lang; t: CommunityText; when: string; edited?: boolean; specialistId?: string | null; founding?: boolean;
+}) {
+  const label = PROFESSIONS[profession as keyof typeof PROFESSIONS]?.[lang] ?? profession;
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink text-sm font-bold text-[#9a4566]" aria-hidden>{name[0]?.toUpperCase()}</span>
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
           <span className="truncate">{name}</span>
-          {profession && (
+          {profession && (specialistId ? (
+            <Link href={`/specialists/${specialistId}`} className="pill bg-sky text-[#2f5d80] hover:underline" title={lang === "fil" ? "Tingnan ang listing" : "View listing"}>
+              <BadgeCheck className="h-3.5 w-3.5" />{label}
+            </Link>
+          ) : (
             <span className="pill bg-sky text-[#2f5d80]" title={t.verified}>
-              <BadgeCheck className="h-3.5 w-3.5" />{PROFESSIONS[profession as keyof typeof PROFESSIONS]?.[lang] ?? profession}
+              <BadgeCheck className="h-3.5 w-3.5" />{label}
             </span>
-          )}
+          ))}
+          {profession && founding && <span className="pill bg-cream text-amber-900">★ {lang === "fil" ? "Founding" : "Founding"}</span>}
         </p>
         <p className="text-xs text-muted">{when}{edited ? ` · ${t.edited}` : ""}</p>
       </div>
@@ -97,7 +105,7 @@ export function PostCard({ post, lang, t, detail, categories, canInteract = true
   return (
     <article className={cn("card p-4 sm:p-5", post.type === "professional" && "ring-2 ring-sky", !live && "opacity-90")}>
       <header className="flex items-start justify-between gap-2">
-        <AuthorLine name={post.authorName} profession={post.profession} lang={lang} t={t} when={post.when} edited={!!post.editedAt} />
+        <AuthorLine name={post.authorName} profession={post.profession} specialistId={post.specialistId} founding={post.founding} lang={lang} t={t} when={post.when} edited={!!post.editedAt} />
         <div className="relative">
           <button type="button" className="btn-ghost h-9 min-h-0 w-9 px-0" aria-label={fil ? "Iba pang opsyon" : "More options"} aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal className="h-5 w-5" /></button>
           {menu && (

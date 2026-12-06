@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCommunity, hydratePosts, POST_SELECT, timeAgo, type RawPost } from "@/lib/community/data";
+import { getCommunity, hydratePosts, POST_SELECT, specialistLinks, timeAgo, type RawPost } from "@/lib/community/data";
 import { PostCard } from "@/components/community/PostCard";
 import { Comments, type CommentView } from "@/components/community/Comments";
 import type { Profession } from "@/lib/community/text";
@@ -31,7 +31,9 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   if (!raw) notFound();
   const [post] = await hydratePosts([raw as unknown as RawPost]);
 
-  const comments: CommentView[] = ((rawComments ?? []) as unknown as RawComment[]).map((c) => {
+  const commentRows = (rawComments ?? []) as unknown as RawComment[];
+  const links = await specialistLinks([...new Set(commentRows.map((c) => c.author_id))]);
+  const comments: CommentView[] = commentRows.map((c) => {
     const pro = Array.isArray(c.author?.professional) ? c.author?.professional[0] : c.author?.professional;
     const counts = { love: 0, helpful: 0 };
     const mine: ("love" | "hug" | "helpful")[] = [];
@@ -42,6 +44,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     return {
       id: c.id, body: c.body, status: c.status, note: c.moderation_note, isSeed: c.is_seed, authorId: c.author_id, isMine: c.author_id === user.id,
       authorName: c.author?.display_name ?? "Member", profession: pro?.status === "verified" ? pro.profession : null,
+      specialistId: pro?.status === "verified" ? links.get(c.author_id)?.specialistId ?? null : null,
+      founding: pro?.status === "verified" ? links.get(c.author_id)?.founding ?? false : false,
       when: timeAgo(c.created_at, fil), edited: !!c.edited_at, counts, mine,
     };
   });

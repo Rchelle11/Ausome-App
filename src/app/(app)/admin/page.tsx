@@ -9,12 +9,17 @@ import { UserRow, ContentManager, ActivityManager, type ContentRow, type Activit
 import { CredentialReview, DetailVerify, ExpiryCheckButton, GuideReviewForm, ListingReview, OpenCredentialDoc } from "./SpecialistAdmin";
 import { CREDENTIAL_TYPES, feeRange, PAYMENTS, regionName, SERVICES, VERIFY_STATUS, WEEKDAYS } from "@/lib/specialists/text";
 import { MessageReports } from "./MessageReports";
+import { FoundingToggle, RecruitmentCRM, SupportAdmin, type ProspectActivity, type ProspectRow, type SupportRow } from "./PlatformAdmin";
+import { peso } from "@/lib/plans";
 import { DismissReportButton, JoinRequestButtons, ModerationQueue, RevokeButton, UnsuspendButton, VerificationQueue, type QueueItem, type VerificationItem } from "./CommunityAdmin";
 
 export const metadata = { title: "Admin" };
 
 const TABS = [
   { value: "overview", label: "Overview", admin: false },
+  { value: "support", label: "Support", admin: true },
+  { value: "recruitment", label: "Recruitment", admin: true },
+  { value: "billing", label: "Billing", admin: true },
   { value: "content", label: "Content & reviews", admin: false },
   { value: "activities", label: "Activity library", admin: false },
   { value: "community", label: "Parent Circle", admin: false },
@@ -37,10 +42,39 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   let body: React.ReactNode = null;
   if (tab === "overview") {
-    const { data: stats, error } = await supabase.rpc("admin_stats");
+    const [{ data: stats, error }, platform] = await Promise.all([
+      supabase.rpc("admin_stats"),
+      isAdmin ? supabase.rpc("admin_platform_stats") : Promise.resolve({ data: null, error: null }),
+    ]);
     const st = (stats ?? {}) as Record<string, number | Record<string, number>>;
+    const ps = (platform.data ?? null) as (Record<string, number> & { recruitment: Record<string, number> }) | null;
     body = error ? <Alert tone="danger">{error.message}</Alert> : (
       <div className="space-y-4">
+        {ps && (
+          <>
+            <h2 className="h2">Platform</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <StatCard label="Monthly recurring revenue" value={peso(ps.mrr_centavos ?? 0)} hint="Active Plus, not cancelling; yearly ÷ 12" />
+              <StatCard label="Paid in last 30 days" value={peso(ps.revenue_30d_centavos ?? 0)} />
+              <StatCard label="Active Plus subscriptions" value={String(ps.active_subscriptions ?? 0)} hint={`${ps.plus_users ?? 0} accounts on Plus`} />
+              <StatCard label="Parents" value={String(ps.parents ?? 0)} hint={`${ps.parents_30d ?? 0} new in 30 days`} />
+              <StatCard label="Children (excl. demo)" value={String(ps.children ?? 0)} />
+              <StatCard label="Listed professionals" value={String(ps.professionals_listed ?? 0)} hint={`${ps.founding_professionals ?? 0} founding`} />
+              <StatCard label="Pending verifications" value={String(ps.pending_verifications ?? 0)} />
+              <StatCard label="Bookings, last 30 days" value={String(ps.bookings_30d ?? 0)} hint={`${ps.bookings_upcoming ?? 0} upcoming · ${ps.bookings_pending ?? 0} awaiting reply`} />
+              <StatCard label="Messages, last 7 days" value={String(ps.messages_7d ?? 0)} />
+              <StatCard label="Parent Circle members" value={String(ps.community_members ?? 0)} hint={`${ps.posts_7d ?? 0} posts · ${ps.comments_7d ?? 0} comments this week`} />
+              <StatCard label="Open reports" value={String(ps.open_reports ?? 0)} />
+              <StatCard label="Open support requests" value={String(ps.open_support ?? 0)} />
+            </div>
+            {Object.keys(ps.recruitment ?? {}).length > 0 && (
+              <div className="card"><h2 className="h2 mb-2">Recruitment pipeline</h2>
+                <div className="flex flex-wrap gap-2">{Object.entries(ps.recruitment).map(([k, v]) => <Badge key={k} tone="lavender">{humanize(k)}: {v}</Badge>)}</div>
+              </div>
+            )}
+            <h2 className="h2 pt-2">Records and content</h2>
+          </>
+        )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatCard label="Users" value={String(st.users ?? 0)} hint={`${st.users_last_30d ?? 0} new in 30 days`} />
           <StatCard label="Children (excl. demo)" value={String(st.children ?? 0)} />
@@ -185,6 +219,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       supabase.from("specialist_credentials").select("id,title,expires_on,status,specialist:specialists(full_name)").eq("status", "verified").not("expires_on", "is", null).lte("expires_on", soon).order("expires_on"),
       supabase.from("specialists").select("id", { count: "exact", head: true }).eq("status", "verified"),
     ]);
+    const { data: founderRows } = await supabase.from("specialists").select("id,full_name,founding_professional,founding_since").eq("status", "verified").eq("is_seed", false).order("full_name").limit(300);
+    const founders = (founderRows ?? []) as { id: string; full_name: string; founding_professional: boolean; founding_since: string | null }[];
     type Q = {
       id: string; full_name: string; credentials_suffix: string | null; status: string; status_note: string | null; user_id: string | null; is_seed: boolean; created_at: string; updated_at: string;
       fee_min: number | null; fee_max: number | null; fees_verified_at: string | null; payment_options: string[]; payment_verified_at: string | null;
@@ -210,6 +246,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <ul className="card divide-y divide-line p-0">{(expiring ?? []).map((c) => { const sp = c.specialist as unknown as { full_name: string } | null; return <li key={c.id} className="flex justify-between gap-2 p-3 text-sm"><span>{sp?.full_name} · {c.title}</span><span className={c.expires_on! < new Date().toISOString().slice(0, 10) ? "text-red-700" : "text-amber-800"}>{c.expires_on}</span></li>; })}</ul>
           </section>
         )}
+        <details className="card">
+          <summary className="cursor-pointer font-semibold">Founding Professional Program ({founders.filter((f) => f.founding_professional).length})</summary>
+          <p className="mt-2 text-sm text-muted">Founding Professionals are early, verified professionals who help shape LittleSteps. The badge is shown on their listing. It is free — professionals are never charged.</p>
+          <ul className="mt-2 divide-y divide-line">{founders.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span>{f.full_name}{f.founding_since ? <span className="text-xs text-muted"> · since {formatDateTime(f.founding_since)}</span> : null}</span>
+              <FoundingToggle id={f.id} founding={f.founding_professional} />
+            </li>))}
+          </ul>
+          {founders.length === 0 && <p className="mt-2 text-sm text-muted">No verified professionals yet.</p>}
+        </details>
         <section className="space-y-4"><h2 className="h2">Review queue ({pending.length})</h2>
           {pending.length === 0 && <p className="text-sm text-muted">Nothing to review.</p>}
           {pending.map((r) => (
@@ -271,6 +318,54 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <li key={q.id} className="card p-3 text-sm"><details><summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span>{q.text_en} <span className="text-muted">· v{q.version}</span></span><Badge tone={tone(q.review_status)}>{q.review_status.replace(/_/g, " ")}</Badge></summary>
               <ul className="mt-1 text-xs text-muted">{(reviews ?? []).filter((r) => r.question_id === q.id).map((r) => <li key={r.id}>{r.reviewed_on}: {r.reviewer_name} — {r.decision}{r.comments ? ` — ${r.comments}` : ""}</li>)}</ul>
               <GuideReviewForm questionId={q.id} defaultName="" /></details></li>))}</ul>
+        </section>
+      </div>
+    );
+  } else if (tab === "support") {
+    const { data } = await supabase.from("support_requests").select("id,user_id,category,subject,body,status,admin_reply,replied_at,created_at").order("created_at", { ascending: false }).limit(300);
+    const ids = [...new Set((data ?? []).map((r) => r.user_id))];
+    const { data: us } = ids.length ? await supabase.from("users").select("id,email").in("id", ids) : { data: [] };
+    const em = new Map((us ?? []).map((u) => [u.id, u.email as string]));
+    body = <SupportAdmin rows={(data ?? []).map((r) => ({ ...r, email: em.get(r.user_id) ?? "deleted user" })) as SupportRow[]} />;
+  } else if (tab === "recruitment") {
+    const [{ data: prospects }, { data: acts }] = await Promise.all([
+      supabase.from("recruitment_prospects").select("id,full_name,profession,clinic_name,city,email,phone,source,status,founding_candidate,next_follow_up,notes,specialist_id,created_at,updated_at").order("next_follow_up", { ascending: true, nullsFirst: false }).order("updated_at", { ascending: false }).limit(500),
+      supabase.from("recruitment_activity").select("id,prospect_id,kind,body,from_status,to_status,created_at").order("created_at", { ascending: false }).limit(2000),
+    ]);
+    body = <RecruitmentCRM rows={(prospects ?? []) as ProspectRow[]} activity={(acts ?? []) as ProspectActivity[]} />;
+  } else if (tab === "billing") {
+    const [{ data: subs }, { data: pays }, { data: events }] = await Promise.all([
+      supabase.from("subscriptions").select("id,user_id,billing_cycle,status,current_period_end,cancel_at_period_end,created_at").order("current_period_end", { ascending: false }).limit(300),
+      supabase.from("payment_records").select("id,user_id,billing_cycle,amount_centavos,status,payment_method,paid_at,created_at").order("created_at", { ascending: false }).limit(300),
+      supabase.from("payment_events").select("id,event_type,outcome,received_at").order("received_at", { ascending: false }).limit(50),
+    ]);
+    const ids = [...new Set([...(subs ?? []), ...(pays ?? [])].map((r) => r.user_id))];
+    const { data: us } = ids.length ? await supabase.from("users").select("id,email").in("id", ids) : { data: [] };
+    const em = new Map((us ?? []).map((u) => [u.id, u.email as string]));
+    const tone = (s: string) => (s === "paid" || s === "active" ? "sage" : s === "pending" ? "amber" : s === "failed" ? "red" : "gray") as "sage" | "amber" | "red" | "gray";
+    body = (
+      <div className="space-y-5">
+        <p className="rounded-2xl bg-sky/50 p-3 text-sm">Payments are processed by PayMongo. Plus is switched on only after PayMongo confirms the payment to our server (signed webhook + re-check). No card details are stored in LittleSteps. Refunds are made in the PayMongo dashboard.</p>
+        <section><h2 className="h2 mb-2">Subscriptions ({(subs ?? []).length})</h2>
+          {!(subs ?? []).length ? <p className="text-sm text-muted">No subscriptions yet.</p> : (
+            <div className="card overflow-x-auto p-0"><table className="w-full min-w-[640px] text-sm">
+              <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">Account</th><th className="p-3">Cycle</th><th className="p-3">Status</th><th className="p-3">Period ends</th><th className="p-3">Renewal</th></tr></thead>
+              <tbody>{(subs ?? []).map((r) => <tr key={r.id} className="border-b border-line/60"><td className="p-3">{em.get(r.user_id) ?? "—"}</td><td className="p-3">{humanize(r.billing_cycle)}</td><td className="p-3"><Badge tone={tone(r.status)}>{r.status}</Badge></td><td className="p-3">{formatDateTime(r.current_period_end)}</td><td className="p-3">{r.cancel_at_period_end ? "Cancelling" : "Reminders on"}</td></tr>)}</tbody>
+            </table></div>
+          )}
+        </section>
+        <section><h2 className="h2 mb-2">Payments</h2>
+          {!(pays ?? []).length ? <p className="text-sm text-muted">No payments yet.</p> : (
+            <div className="card overflow-x-auto p-0"><table className="w-full min-w-[640px] text-sm">
+              <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">Created</th><th className="p-3">Account</th><th className="p-3">Amount</th><th className="p-3">Status</th><th className="p-3">Method</th><th className="p-3">Paid</th></tr></thead>
+              <tbody>{(pays ?? []).map((r) => <tr key={r.id} className="border-b border-line/60"><td className="p-3 whitespace-nowrap">{formatDateTime(r.created_at)}</td><td className="p-3">{em.get(r.user_id) ?? "—"}</td><td className="p-3">{peso(r.amount_centavos)} · {r.billing_cycle}</td><td className="p-3"><Badge tone={tone(r.status)}>{r.status}</Badge></td><td className="p-3">{r.payment_method ?? "—"}</td><td className="p-3">{r.paid_at ? formatDateTime(r.paid_at) : "—"}</td></tr>)}</tbody>
+            </table></div>
+          )}
+        </section>
+        <section><h2 className="h2 mb-2">Recent webhook events</h2>
+          {!(events ?? []).length ? <p className="text-sm text-muted">No webhook events received yet.</p> : (
+            <ul className="card divide-y divide-line p-0 text-sm">{(events ?? []).map((e) => <li key={e.id} className="flex flex-wrap justify-between gap-2 p-3"><span>{e.event_type}</span><span className="text-muted">{e.outcome ?? "received"} · {formatDateTime(e.received_at)}</span></li>)}</ul>
+          )}
         </section>
       </div>
     );

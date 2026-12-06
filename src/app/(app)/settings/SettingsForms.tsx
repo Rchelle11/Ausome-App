@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { leaveSharedChild, updateProfile } from "@/lib/actions/settings";
 import { Button, ConfirmButton, useToast } from "@/components/ui";
 import { saveNotificationPreferences } from "@/lib/actions/messages";
+import { deleteMyAccount } from "@/lib/actions/platform";
 import type { ParentProfile } from "@/lib/session";
 
 const profileSchema = z.object({
@@ -126,5 +127,36 @@ export function NotificationPrefsForm({ initial }: { initial: NotifPrefs }) {
       </fieldset>
       <Button type="submit" loading={busy}>Save notification settings</Button>
     </form>
+  );
+}
+
+export function DeleteAccountForm({ email }: { email: string }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [requested, setRequested] = useState(false);
+  if (requested) {
+    return <p className="rounded-xl bg-sky/50 p-3 text-sm">Your deletion request was sent to the LittleSteps team. We&apos;ll confirm in <a href="/support" className="link">Help &amp; support</a> once it&apos;s done.</p>;
+  }
+  if (!open) return <Button variant="danger" onClick={() => setOpen(true)}>Delete my account…</Button>;
+  return (
+    <div className="space-y-3 rounded-xl border border-red-200 bg-red-50/60 p-3">
+      <p className="text-sm">This permanently deletes your account, your children&apos;s profiles and all their records, notes, uploads, routines and reports. Records you shared with professionals stop being shared. Download a copy first if you want to keep anything. <strong>This cannot be undone.</strong></p>
+      <label className="block"><span className="label">Type your email to confirm</span>
+        <input className="input" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={email} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="danger" loading={busy} disabled={typed.trim().toLowerCase() !== email.toLowerCase()} onClick={async () => {
+          setBusy(true);
+          const r = await deleteMyAccount(typed);
+          setBusy(false);
+          if (!r.ok) { toast(r.error, "error"); return; }
+          if (r.data?.mode === "requested") { setRequested(true); return; }
+          window.location.href = "/login";
+        }}>Permanently delete</Button>
+        <Button variant="ghost" onClick={() => { setOpen(false); setTyped(""); }}>Cancel</Button>
+      </div>
+    </div>
   );
 }

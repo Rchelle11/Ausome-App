@@ -13,7 +13,7 @@ import { ReportDialog } from "./ReportDialog";
 
 export type CommentView = {
   id: string; body: string; status: string; note: string | null; isSeed: boolean; authorId: string; isMine: boolean;
-  authorName: string; profession: string | null; when: string; edited: boolean;
+  authorName: string; profession: string | null; specialistId?: string | null; founding?: boolean; when: string; edited: boolean;
   counts: Record<"love" | "helpful", number>; mine: ReactionKind[];
 };
 
@@ -57,7 +57,7 @@ function Comment({ c, lang, t, canInteract }: { c: CommentView; lang: Lang; t: C
 
   return (
     <li className={cn("rounded-2xl p-4", c.profession ? "bg-sky/60" : "bg-cream")}>
-      <AuthorLine name={c.authorName} profession={c.profession} lang={lang} t={t} when={c.when} edited={c.edited} />
+      <AuthorLine name={c.authorName} profession={c.profession} specialistId={c.specialistId} founding={c.founding} lang={lang} t={t} when={c.when} edited={c.edited} />
       {c.status === "pending_review" && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs text-amber-900">⏳ {t.pending}{c.note && SCREEN_REASONS[c.note] ? ` (${SCREEN_REASONS[c.note][lang]})` : ""}</p>}
       {c.status === "removed" && <p className="mt-2 rounded-xl bg-red-50 px-3 py-1.5 text-xs text-red-800">{t.removed}</p>}
       {editing ? (

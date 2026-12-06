@@ -44,7 +44,9 @@ export type RawPost = {
 
 export type Post = ReturnType<typeof normalizePost>;
 
-export function normalizePost(p: RawPost, me: string, saved: Set<string>, images: Map<string, string>) {
+export type SpecialistLink = { specialistId: string; founding: boolean };
+
+export function normalizePost(p: RawPost, me: string, saved: Set<string>, images: Map<string, string>, links: Map<string, SpecialistLink> = new Map()) {
   const author = one(p.author);
   const pro = one(author?.professional ?? null);
   const counts: Record<ReactionKind, number> = { love: 0, hug: 0, helpful: 0 };
@@ -58,6 +60,8 @@ export function normalizePost(p: RawPost, me: string, saved: Set<string>, images
     createdAt: p.created_at, editedAt: p.edited_at, authorId: p.author_id, isMine: p.author_id === me,
     authorName: author?.display_name ?? "Member",
     profession: pro?.status === "verified" ? pro.profession : null,
+    specialistId: pro?.status === "verified" ? links.get(p.author_id)?.specialistId ?? null : null,
+    founding: pro?.status === "verified" ? links.get(p.author_id)?.founding ?? false : false,
     category: one(p.category), group: one(p.grp),
     commentCount: p.comments?.[0]?.count ?? 0, counts, mine, saved: saved.has(p.id),
     imageUrl: p.image_path ? images.get(p.image_path) ?? null : null,
@@ -69,13 +73,25 @@ export async function hydratePosts(rows: RawPost[]) {
   const { supabase, user } = await getCommunity();
   const ids = rows.map((r) => r.id);
   const paths = rows.map((r) => r.image_path).filter((x): x is string => !!x);
-  const [{ data: savedRows }, signed] = await Promise.all([
+  const authors = [...new Set(rows.map((r) => r.author_id))];
+  const [{ data: savedRows }, signed, links] = await Promise.all([
     ids.length ? supabase.from("community_saved_posts").select("post_id").in("post_id", ids) : Promise.resolve({ data: [] as { post_id: string }[] }),
     paths.length ? supabase.storage.from("community-media").createSignedUrls(paths, 3600) : Promise.resolve({ data: [] as { path: string | null; signedUrl: string }[] }),
+    specialistLinks(authors),
   ]);
   const saved = new Set((savedRows ?? []).map((r) => r.post_id));
   const images = new Map<string, string>((signed.data ?? []).filter((s) => s.path && s.signedUrl).map((s) => [s.path as string, s.signedUrl as string]));
-  return rows.map((r) => normalizePost(r, user.id, saved, images));
+  return rows.map((r) => normalizePost(r, user.id, saved, images, links));
+}
+
+/** Verified professionals who also have a listed Find a Specialist profile: their badge links there. */
+export async function specialistLinks(userIds: string[]): Promise<Map<string, SpecialistLink>> {
+  const out = new Map<string, SpecialistLink>();
+  if (!userIds.length) return out;
+  const { supabase } = await getCommunity();
+  const { data } = await supabase.rpc("community_specialist_links", { p_users: userIds.slice(0, 200) });
+  for (const r of (data ?? []) as { user_id: string; specialist_id: string; founding: boolean }[]) out.set(r.user_id, { specialistId: r.specialist_id, founding: r.founding });
+  return out;
 }
 
 export function timeAgo(iso: string, fil: boolean) {

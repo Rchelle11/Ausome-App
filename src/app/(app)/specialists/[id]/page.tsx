@@ -38,7 +38,7 @@ export default async function SpecialistProfile({ params }: { params: Promise<{ 
     offers_online: boolean; offers_in_person: boolean; contact_phone: string | null; contact_email: string | null; website: string | null;
     booking_method: string | null; booking_url: string | null; booking_notes: string | null; fee_min: number | null; fee_max: number | null; fee_notes: string | null;
     fees_verified_at: string | null; payment_options: string[]; payment_verified_at: string | null; accepts_app_requests: boolean; accepts_record_sharing: boolean;
-    is_seed: boolean; verified_at: string | null; last_reviewed_at: string | null; category: Category;
+    is_seed: boolean; founding_professional?: boolean; verified_at: string | null; last_reviewed_at: string | null; category: Category;
     clinics: Clinic[]; services: { id: string; service: string; description: string | null; mode: string; duration_min: number | null; fee_min: number | null; fee_max: number | null; fee_verified_at: string | null }[];
     hours: { id: string; clinic_id: string | null; weekday: number; start_time: string; end_time: string; mode: string; notes: string | null; verified_at: string | null }[];
   };
@@ -72,6 +72,7 @@ export default async function SpecialistProfile({ params }: { params: Promise<{ 
           <div className="mt-2 flex flex-wrap gap-1.5">
             {sp.is_seed && <Badge tone="amber">{t("Sample listing — not a real professional", "Sample lang — hindi totoong propesyonal")}</Badge>}
             {listed && <Badge tone="sage"><ShieldCheck className="mr-1 inline h-3 w-3" aria-hidden />{t("Licence verified", "Beripikadong licence")}{sp.verified_at ? ` · ${formatDate(sp.verified_at)}` : ""}</Badge>}
+            {listed && sp.founding_professional === true && <Badge tone="cream" className="text-amber-900">★ {t("Founding Professional", "Founding Professional")}</Badge>}
             {autismTrainingVerified && <Badge tone="lavender">{t("Autism training verified", "Beripikadong autism training")}</Badge>}
             {sp.offers_online && <Badge tone="sky"><Video className="mr-1 inline h-3 w-3" aria-hidden />Online</Badge>}
             {sp.offers_in_person && <Badge tone="cream">{t("In person", "Personal")}</Badge>}

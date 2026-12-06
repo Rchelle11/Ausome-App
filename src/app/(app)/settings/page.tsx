@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { formatDate, humanize } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/server";
 import { Badge } from "@/components/ui";
-import { ProfileForm, PasswordForm, LeaveButton, SignOutButton, NotificationPrefsForm, type NotifPrefs } from "./SettingsForms";
+import { ProfileForm, PasswordForm, LeaveButton, SignOutButton, NotificationPrefsForm, DeleteAccountForm, type NotifPrefs } from "./SettingsForms";
 
 export const metadata = { title: "Settings" };
 
@@ -54,6 +54,21 @@ export default async function SettingsPage() {
             })}
           </ul>
         )}
+      </section>
+      <section className="card scroll-mt-20 space-y-4" id="privacy">
+        <div>
+          <h2 className="h2 mb-1">Privacy and your data</h2>
+          <p className="text-sm text-muted">Your child&apos;s information belongs to you. Under the Philippine Data Privacy Act (RA 10173) you can get a copy of your data, ask us to correct it, or delete it. LittleSteps never sells your data, and professionals only see records you choose to share.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a href="/api/account/export" className="btn-secondary" download>Download my data (JSON)</a>
+          <Link href="/support?topic=privacy" className="btn-ghost">Ask a privacy question</Link>
+        </div>
+        <p className="text-xs text-muted">The download includes your profile, children, records, routines, notes, messages you sent and your bookings. It does not include files themselves — open them from each child&apos;s profile.</p>
+        <div className="border-t border-line pt-4">
+          <h3 className="mb-2 font-semibold">Delete account</h3>
+          <DeleteAccountForm email={appUser.email ?? ""} />
+        </div>
       </section>
       <section className="card flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="h2">Sign out</h2><p className="text-xs text-muted">Account created {formatDate(user.created_at)}</p></div>
