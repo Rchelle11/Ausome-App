@@ -6,12 +6,12 @@ export const metadata = { title: "Sign up" };
 const CHOICES = [
   {
     href: "/signup/parent", mascot: "bunny" as const, title: "I'm a Parent",
-    body: "Track your child's development, get gentle guidance and connect with other parents.",
+    body: "Track your child's development, celebrate little milestones, and discover helpful resources.",
     cta: "Continue as Parent", tint: "from-[#f7f2ff] to-[#fdeef6]", ring: "hover:ring-lavender-light",
   },
   {
     href: "/signup/professional", mascot: "elephant" as const, title: "I'm a Doctor / Specialist",
-    body: "Offer your services, manage appointments and connect with families who need support.",
+    body: "Join our professional network, connect with parents, and manage your appointments.",
     cta: "Continue as Professional", tint: "from-[#eef5ff] to-[#f1edff]", ring: "hover:ring-[#93abe3]",
   },
 ];
