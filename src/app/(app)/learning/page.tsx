@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { canEdit, getSession, requireChild } from "@/lib/session";
+import { canEdit, getPlan, getSession, requireChild } from "@/lib/session";
 import { loadLibrary } from "@/lib/data";
 import { countBy } from "@/lib/aggregate";
 import { humanize } from "@/lib/utils";
@@ -12,7 +12,7 @@ const CATS = ["colors", "shapes", "matching", "sorting", "memory", "puzzles", "o
 
 export default async function LearningPage({ searchParams }: { searchParams: Promise<{ activity?: string }> }) {
   const { activity } = await searchParams;
-  const { supabase, appUser } = await getSession();
+  const { supabase } = await getSession();
   const { child } = await requireChild();
   const [{ activities, completions }, edit, sensory] = await Promise.all([
     loadLibrary(supabase, "learning", child.id), canEdit(child, "activities"),
@@ -33,7 +33,7 @@ export default async function LearningPage({ searchParams }: { searchParams: Pro
         <StatCard label="This week" value={comps.filter((c) => Date.parse(c.completed_at) > Date.now() - 7 * 86400000).length} tone="bg-pink" />
         <div className="card col-span-2 p-3 md:col-span-1"><SimplePie data={byCat} height={120} /></div>
       </div>
-      <ActivityLibrary library="learning" activities={acts} completions={comps} childId={child.id} canEdit={edit} isPremium={appUser.subscription_tier !== "free"} categories={CATS} openId={activity} />
+      <ActivityLibrary library="learning" activities={acts} completions={comps} childId={child.id} canEdit={edit} isPremium={(await getPlan()).plus} categories={CATS} openId={activity} />
     </div>
   );
 }

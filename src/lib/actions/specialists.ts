@@ -21,6 +21,7 @@ const NOT_SIGNED_IN = { ok: false as const, error: "Please sign in again." };
 
 function friendly(message: string, fil: boolean): string {
   const m: [RegExp, string, string][] = [
+    [/PLUS_REQUIRED/, "This is part of LittleSteps Plus. Upgrade to book, message and share records with professionals.", "Kasama ito sa LittleSteps Plus. Mag-upgrade para mag-book, mag-message at magbahagi ng records sa propesyonal."],
     [/SERVICE_NOT_IN_SCOPE/, "This service is outside the scope of this profession, so it can't be listed. Only developmental pediatricians, child neurologists, child psychiatrists and psychologists can list autism or developmental assessment.", "Labas sa saklaw ng propesyong ito ang serbisyong ito kaya hindi ito mailista."],
     [/PRIMARY_CREDENTIAL_REQUIRED/, "Add your primary licence or credential first.", "Idagdag muna ang pangunahing licence o credential."],
     [/PRIMARY_CREDENTIAL_NOT_VERIFIED/, "Verify the primary credential before approving the listing.", "I-verify muna ang pangunahing credential."],

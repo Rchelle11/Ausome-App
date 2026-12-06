@@ -19,7 +19,7 @@ const NOT_SIGNED_IN = { ok: false as const, error: "Please sign in again." };
 
 function friendly(message: string, fil: boolean): string {
   const m: [RegExp, string, string][] = [
-    [/PLUS_REQUIRED/, "Reading Parent Circle is free. Posting, commenting, reacting and joining groups are part of LittleSteps Plus.", "Libre ang pagbasa sa Parent Circle. Kasama sa LittleSteps Plus ang pag-post, pag-comment, pag-react at pagsali sa grupo."],
+    [/PLUS_REQUIRED/, "Parent Circle is part of LittleSteps Plus. Upgrade to post, comment, react and join groups.", "Kasama sa LittleSteps Plus ang Parent Circle. Mag-upgrade para mag-post, mag-comment, mag-react at sumali sa grupo."],
     [/COMMUNITY_RATE_LIMIT/, "You're posting very quickly. Please wait a little and try again.", "Masyadong mabilis ang pag-post. Maghintay muna sandali at subukang muli."],
     [/COMMUNITY_DUPLICATE/, "You already posted this.", "Nai-post mo na ito."],
     [/PROFESSIONAL_TITLE_NOT_ALLOWED/, "Please don't use professional titles (Dr., SLP, OT, Teacher…) in your name. Verified professionals get a badge instead.", "Huwag gumamit ng propesyonal na titulo (Dr., SLP, OT, Teacher…) sa pangalan. May badge ang mga beripikadong propesyonal."],

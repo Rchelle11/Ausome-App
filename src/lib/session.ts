@@ -67,3 +67,13 @@ export async function canEdit(child: Child, area: string) {
   if (!data || data.permission_level !== "edit") return false;
   return !data.areas || (data.areas as string[]).includes(area);
 }
+
+/**
+ * The signed-in user's effective plan, checked by the database: Plus counts only while
+ * the paid period is active (staff always have access for review).
+ */
+export const getPlan = cache(async () => {
+  const { supabase } = await getSession();
+  const { data } = await supabase.rpc("plus_access");
+  return { plus: data === true };
+});

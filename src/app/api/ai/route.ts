@@ -12,6 +12,8 @@ const bodySchema = z.object({
   childId: z.string().uuid(),
   conversationId: z.string().uuid().nullable().optional(),
   message: z.string().trim().min(1).max(4000),
+  /** One id per send; the same id is never charged twice. */
+  requestId: z.string().uuid(),
 });
 
 type StoredMessage = { role: "user" | "assistant"; content: string; at: string; sources?: { n: number; title: string; slug: string; type: string; review_status: string; url: string | null }[]; emergency?: boolean; label?: string };
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
-  const { childId, conversationId, message } = parsed.data;
+  const { childId, conversationId, message, requestId } = parsed.data;
 
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "The AI assistant is not configured on this server yet (ANTHROPIC_API_KEY is missing). No AI response was generated." }, { status: 503 });
@@ -39,11 +41,15 @@ export async function POST(request: Request) {
   const context = await buildChildContext(supabase, childId);
   if (!context) return NextResponse.json({ error: "Child not found or access not permitted." }, { status: 404 });
 
-  const { error: usageError, data: remaining } = await supabase.rpc("consume_ai_message");
-  if (usageError) {
-    if (usageError.message.includes("AI_LIMIT_REACHED")) return NextResponse.json({ error: "You've reached this month's AI assistant allowance for your plan." }, { status: 429 });
-    return NextResponse.json({ error: "Could not check your AI allowance." }, { status: 500 });
+  // Reserve one AI Support Credit before calling the model. It is charged only if a reply is
+  // saved, and refunded on any failure, so system errors never cost the parent a credit.
+  const { error: reserveError } = await supabase.rpc("reserve_ai_credit", { p_request: requestId, p_credits: 1 });
+  if (reserveError) {
+    if (reserveError.message.includes("AI_LIMIT_REACHED")) return NextResponse.json({ error: "You've used all of this month's AI Support Credits. They refresh on the 1st of next month, or upgrade to LittleSteps Plus for 300 credits a month.", code: "AI_LIMIT_REACHED" }, { status: 429 });
+    if (reserveError.message.includes("DUPLICATE_REQUEST")) return NextResponse.json({ error: "This message was already sent." }, { status: 409 });
+    return NextResponse.json({ error: "Could not check your AI Support Credits." }, { status: 500 });
   }
+  const refund = async () => { await supabase.rpc("settle_ai_credit", { p_request: requestId, p_success: false }); };
 
   const emergency = detectEmergency(message);
   const sources = await retrieveSources(supabase, message);
@@ -74,6 +80,7 @@ export async function POST(request: Request) {
       if (!reply) reply = "I couldn't produce an answer this time. Please try rephrasing your question.";
     }
   } catch (e) {
+    await refund();
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "The AI service is busy. Please try again in a minute." }, { status: 429 });
     if (e instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "The AI service key is invalid. Please contact the app administrator." }, { status: 503 });
     if (e instanceof Anthropic.APIError) return NextResponse.json({ error: `The AI service returned an error (${e.status ?? "unknown"}).` }, { status: 502 });
@@ -87,11 +94,13 @@ export async function POST(request: Request) {
 
   let id = conversationId ?? null;
   if (id) {
-    await supabase.from("ai_conversations").update({ messages: updated }).eq("id", id);
+    const { error } = await supabase.from("ai_conversations").update({ messages: updated }).eq("id", id);
+    if (error) { await refund(); return NextResponse.json({ error: "Could not save the conversation. No credit was used." }, { status: 500 }); }
   } else {
     const { data, error } = await supabase.from("ai_conversations").insert({ child_id: childId, user_id: user.id, title: message.slice(0, 60), messages: updated }).select("id").single();
-    if (error) return NextResponse.json({ error: "You don't have permission to use the assistant for this child." }, { status: 403 });
+    if (error) { await refund(); return NextResponse.json({ error: "You don't have permission to use the assistant for this child." }, { status: 403 }); }
     id = data.id;
   }
+  const { data: remaining } = await supabase.rpc("settle_ai_credit", { p_request: requestId, p_success: true });
   return NextResponse.json({ conversationId: id, reply, sources: cited, emergency, remaining });
 }

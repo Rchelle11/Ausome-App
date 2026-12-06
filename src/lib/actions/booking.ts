@@ -20,6 +20,7 @@ const NOT_SIGNED_IN = { ok: false as const, error: "Please sign in again." };
 
 function friendly(message: string, fil: boolean): string {
   const m: [RegExp, string, string][] = [
+    [/PLUS_REQUIRED/, "This is part of LittleSteps Plus. Upgrade to book, message and share records with professionals.", "Kasama ito sa LittleSteps Plus. Mag-upgrade para mag-book, mag-message at magbahagi ng records sa propesyonal."],
     [/SLOT_UNAVAILABLE/, "Sorry, that time was just taken or is no longer free. Please choose another time.", "Paumanhin, may nakakuha na o hindi na bakante ang oras na iyan. Pumili ng ibang oras."],
     [/BOOKING_NOT_AVAILABLE/, "This professional isn't taking online bookings right now.", "Hindi tumatanggap ng online booking ang propesyonal na ito ngayon."],
     [/CANNOT_BOOK_SELF/, "You can't book your own schedule.", "Hindi mo puwedeng i-book ang sarili mong schedule."],

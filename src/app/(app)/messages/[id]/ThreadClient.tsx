@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Flag, MoreVertical, Paperclip, Send, Trash2, X } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
@@ -16,9 +17,9 @@ export type Msg = { id: string; sender_id: string | null; body: string; created_
 const ALLOWED = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const;
 const MAX = 10 * 1024 * 1024;
 
-export function ThreadClient({ lang, conversationId, userId, otherId, otherName, otherLastRead, archived, iBlocked, initial, bookingId }: {
+export function ThreadClient({ lang, conversationId, userId, otherId, otherName, otherLastRead, archived, iBlocked, initial, bookingId, canSend = true }: {
   lang: Lang; conversationId: string; userId: string; otherId: string | null; otherName: string; otherLastRead: string | null;
-  archived: boolean; iBlocked: boolean; initial: Msg[]; bookingId: string | null;
+  archived: boolean; iBlocked: boolean; initial: Msg[]; bookingId: string | null; canSend?: boolean;
 }) {
   const fil = lang === "fil";
   const t = (en: string, f: string) => (fil ? f : en);
@@ -144,7 +145,12 @@ export function ThreadClient({ lang, conversationId, userId, otherId, otherName,
         <div ref={endRef} />
       </div>
 
-      {iBlocked ? (
+      {!canSend ? (
+        <div className="card flex flex-wrap items-center justify-between gap-3 bg-lavender-soft p-3 text-sm">
+          <p>{t("Your messages are saved. Sending new messages to professionals is part of LittleSteps Plus.", "Naka-save ang mga mensahe mo. Bahagi ng LittleSteps Plus ang pagpapadala ng bagong mensahe sa propesyonal.")}</p>
+          <Link href="/billing" className="btn-primary">{t("Upgrade to Plus", "Mag-upgrade sa Plus")}</Link>
+        </div>
+      ) : iBlocked ? (
         <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{t("You blocked messages in this conversation. Unblock from the menu to send again.", "Na-block mo ang mensahe dito. I-unblock sa menu para makapagpadala ulit.")}</p>
       ) : (
         <form className="card flex flex-col gap-2 p-3" onSubmit={(e) => { e.preventDefault(); send(); }}>

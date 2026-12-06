@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { PricingTable } from "@/components/billing/PricingTable";
 
-export const metadata: Metadata = { title: "Pricing — LittleSteps", description: "LittleSteps is free to start. Plus adds more child profiles and full Parent Circle participation." };
+export const metadata: Metadata = { title: "Pricing — LittleSteps", description: "LittleSteps is free to start. Plus adds more child profiles, Find a Specialist, booking, messages, Parent Circle and 300 AI Support Credits a month." };
 
 export default async function PricingPage() {
   const supabase = await createClient();
@@ -17,7 +17,7 @@ export default async function PricingPage() {
           </Link>
           {user ? <Link href="/billing" className="btn-primary">Upgrade</Link> : <Link href="/login" className="btn-ghost">Log in</Link>}
         </header>
-        <div className="mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-6 sm:px-6">
+        <div className="mx-auto max-w-5xl space-y-6 px-4 pb-16 pt-6 sm:px-6">
           <div className="text-center">
             <h1 className="text-3xl font-bold">Simple plans for every family</h1>
             <p className="mt-2 text-muted">Start free. Upgrade when you need more.</p>

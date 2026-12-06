@@ -43,8 +43,8 @@ function sourceHref(s: Source) {
   return s.type === "calm_guide" ? `/calmsteps/guides/${s.slug}` : `/learn/${s.slug}`;
 }
 
-export function Chat({ childId, childName, conversations, remaining: initialRemaining, limit, configured }: {
-  childId: string; childName: string; conversations: Conversation[]; remaining: number; limit: number; configured: boolean;
+export function Chat({ childId, childName, conversations, remaining: initialRemaining, limit, configured, resetsOn, plus }: {
+  childId: string; childName: string; conversations: Conversation[]; remaining: number; limit: number; configured: boolean; resetsOn: string; plus: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -66,9 +66,10 @@ export function Chat({ childId, childName, conversations, remaining: initialRema
     setBusy(true); setError(null); setInput("");
     setMessages((m) => [...m, { role: "user", content: message, at: new Date().toISOString() }]);
     try {
-      const res = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ childId, conversationId: activeId, message }) });
+      const res = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ childId, conversationId: activeId, message, requestId: crypto.randomUUID() }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.code === "AI_LIMIT_REACHED") setRemaining(0);
         setMessages((m) => m.slice(0, -1));
         setInput(message);
         setError(data.error ?? "Something went wrong.");
@@ -109,7 +110,11 @@ export function Chat({ childId, childName, conversations, remaining: initialRema
             ))}
           </ul>
         )}
-        <p className="mt-3 border-t border-line pt-3 text-xs text-muted">{remaining} of {limit} AI messages left this month.</p>
+        <div className="mt-3 border-t border-line pt-3 text-xs text-muted">
+          <p><span className="font-semibold text-ink">{remaining}</span> of {limit} AI Support Credits left · refresh {resetsOn}</p>
+          <p className="mt-1">1 credit per question. Unused credits don&apos;t roll over.</p>
+          {!plus && <Link href="/billing" className="mt-1 inline-block font-semibold text-lavender-dark underline">Get 300 a month with Plus</Link>}
+        </div>
       </aside>
 
       <section className="card flex min-h-[60vh] flex-col p-0">
@@ -168,7 +173,7 @@ export function Chat({ childId, childName, conversations, remaining: initialRema
             onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }} disabled={busy || !configured || remaining <= 0} />
           <button className="btn-primary self-end" disabled={busy || !input.trim() || !configured || remaining <= 0}><Send className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Send</span></button>
         </form>
-        {remaining <= 0 && <p className="px-4 pb-3 text-xs text-muted">You&apos;ve used this month&apos;s AI messages. The allowance resets on the 1st of next month.</p>}
+        {remaining <= 0 && <p className="px-4 pb-3 text-xs text-muted">You&apos;ve used this month&apos;s AI Support Credits. They refresh on {resetsOn}.{!plus && <> <Link href="/billing" className="font-semibold underline">Upgrade to LittleSteps Plus</Link> for 300 credits a month.</>}</p>}
       </section>
     </div>
   );

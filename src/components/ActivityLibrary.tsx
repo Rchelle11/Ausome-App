@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Clock, Lock, Plus, Search, ShieldQuestion, Star, Trash2 } from "lucide-react";
 import { logCompletion, createActivity, deleteActivity, deleteCompletion, type ActivityInput } from "@/lib/actions/activities";
@@ -67,6 +68,19 @@ export function ActivityLibrary({ library, activities, completions, childId, can
         </div>
       )}
 
+      {!isPremium && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 bg-lavender-soft">
+          <div className="flex items-start gap-3">
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-lavender-dark" aria-hidden />
+            <div>
+              <p className="font-semibold">More activity ideas with LittleSteps Plus</p>
+              <p className="text-sm text-muted">Plus adds the premium activity library. All the activities above stay free.</p>
+            </div>
+          </div>
+          <Link href="/billing" className="btn-primary">Upgrade to Plus</Link>
+        </div>
+      )}
+
       <div className="card">
         <h3 className="h2 mb-3">Completion history</h3>
         {completions.length === 0 ? <p className="text-sm text-muted">Activities you log will appear here.</p> : (
@@ -87,7 +101,7 @@ export function ActivityLibrary({ library, activities, completions, childId, can
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap gap-1"><Badge>{humanize(selected.category)}</Badge>{selected.difficulty && <Badge tone="sky">{humanize(selected.difficulty)}</Badge>}{selected.age_reference && <Badge tone="cream">{selected.age_reference}</Badge>}<ReviewBadge a={selected} /></div>
             {selected.needs_professional_guidance && <Alert tone="warn" title="Professional guidance recommended">This activity can affect children very differently. Please discuss it with your child&apos;s occupational therapist or pediatrician before making it part of a routine. LittleSteps does not prescribe sensory interventions.</Alert>}
-            {locked(selected) ? <Alert>This activity is part of the Premium library. See Settings → Plan.</Alert> : (
+            {locked(selected) ? <Alert>This activity is part of the LittleSteps Plus library. Upgrade on the Plan & Billing page to use it.</Alert> : (
               <dl className="grid gap-3 sm:grid-cols-2">
                 {([["description", "Description"], ["objective", "Objective"], ["materials", "Materials"], ["instructions", "Instructions"], ["adaptations", "Adaptations"], ["safety_notes", "Safety notes"]] as const).map(([k, l]) => selected[k] && (
                   <div key={k} className={k === "instructions" || k === "description" ? "sm:col-span-2" : ""}><dt className="text-xs font-semibold text-muted">{l}</dt><dd className="whitespace-pre-wrap">{selected[k]}</dd></div>

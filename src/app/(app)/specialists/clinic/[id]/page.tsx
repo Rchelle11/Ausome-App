@@ -1,7 +1,8 @@
+import { PlusGate } from "@/components/billing/PlusGate";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Mail, MapPin, Phone } from "lucide-react";
-import { getSession } from "@/lib/session";
+import { getSession, getPlan } from "@/lib/session";
 import { regionName, WEEKDAYS } from "@/lib/specialists/text";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui";
@@ -18,6 +19,7 @@ export default async function ClinicPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, profile } = await getSession();
+  if (!(await getPlan()).plus) return <PlusGate lang={profile.language} feature={profile.language === "fil" ? "Kasama sa Plus ang Find a Specialist: mga beripikadong propesyonal, kredensyal, clinic, booking at mensahe." : "Find a Specialist is part of Plus: verified professionals, credentials, clinics, booking and messaging."} />;
   const lang = profile.language;
   const fil = lang === "fil";
   const t = (en: string, f: string) => (fil ? f : en);

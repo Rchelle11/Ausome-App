@@ -1,6 +1,7 @@
 import { FileText } from "lucide-react";
-import { getSession, requireChild } from "@/lib/session";
-import { buildReport, REPORT_TYPES, type ReportType } from "@/lib/reports";
+import Link from "next/link";
+import { getPlan, getSession, requireChild } from "@/lib/session";
+import { buildReport, isBasicReport, REPORT_TYPES, type ReportType } from "@/lib/reports";
 import { daysAgoISO, formatDate, formatDateTime, humanize, todayISO } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/server";
 import { Alert, Badge, EmptyState } from "@/components/ui";
@@ -16,7 +17,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const { supabase } = await getSession();
   const { child } = await requireChild();
-  const type = (REPORT_TYPES.some((t) => t.value === sp.type) ? sp.type : null) as ReportType | null;
+  const { plus } = await getPlan();
+  const requested = (REPORT_TYPES.some((t) => t.value === sp.type) ? sp.type : null) as ReportType | null;
+  const locked = !!requested && !plus && !isBasicReport(requested);
+  const type = locked ? null : requested;
   const start = isDate(sp.start) ? sp.start! : daysAgoISO(30);
   const end = isDate(sp.end) ? sp.end! : todayISO();
   const rangeError = start > end ? "The start date must be before the end date." : null;
@@ -28,13 +32,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <div className="no-print"><PageHeader title="Reports" emoji="📄" subtitle={`Summaries of ${child.name}'s records to share with your pediatrician, therapists or school.`} /></div>
       <form action="/reports" className="card no-print mb-4 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
         <label><span className="label">Report type</span>
-          <select name="type" className="input" defaultValue={type ?? "summary"}>{REPORT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
+          <select name="type" className="input" defaultValue={type ?? "summary"}>{REPORT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}{!plus && !isBasicReport(t.value) ? " (Plus)" : ""}</option>)}</select>
         </label>
         <label><span className="label">From</span><input type="date" name="start" className="input" defaultValue={start} max={todayISO()} /></label>
         <label><span className="label">To</span><input type="date" name="end" className="input" defaultValue={end} max={todayISO()} /></label>
         <button className="btn-primary"><FileText className="h-4 w-4" />Generate</button>
       </form>
       {rangeError && <Alert tone="danger">{rangeError}</Alert>}
+      {locked && (
+        <div className="card no-print mb-4 flex flex-wrap items-center justify-between gap-3 bg-lavender-soft">
+          <div>
+            <p className="font-semibold">Unlock more support with LittleSteps Plus.</p>
+            <p className="text-sm text-muted">Free includes the pediatrician visit summary and milestone reports. Focused reports and insights are part of Plus. Your records are never locked.</p>
+          </div>
+          <Link href="/billing" className="btn-primary">Upgrade to Plus</Link>
+        </div>
+      )}
 
       {report ? (
         <article className="space-y-4">

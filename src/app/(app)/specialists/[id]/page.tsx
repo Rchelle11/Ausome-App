@@ -2,7 +2,8 @@ import Link from "next/link";
 import { MessageButton } from "@/components/messages/MessageButton";
 import { notFound } from "next/navigation";
 import { CalendarPlus, ExternalLink, Globe, Mail, MapPin, Phone, ShieldCheck, Video } from "lucide-react";
-import { getSession } from "@/lib/session";
+import { getPlan, getSession } from "@/lib/session";
+import { PlusGate } from "@/components/billing/PlusGate";
 import { photoUrls, type Category } from "@/lib/specialists/data";
 import { CREDENTIAL_TYPES, feeRange, langName, PAYMENTS, regionName, ROLE_NOTE, SERVICES, WEEKDAYS } from "@/lib/specialists/text";
 import { formatDate } from "@/lib/utils";
@@ -32,6 +33,9 @@ export default async function SpecialistProfile({ params }: { params: Promise<{ 
     "services:specialist_services(id,service,description,mode,duration_min,fee_min,fee_max,fee_verified_at)," +
     "hours:specialist_availability(id,clinic_id,weekday,start_time,end_time,mode,notes,verified_at)").eq("id", id).maybeSingle();
   if (!s) notFound();
+  if ((s as unknown as { user_id: string | null }).user_id !== user.id && !(await getPlan()).plus) {
+    return <PlusGate lang={lang} feature={fil ? "Kasama sa Plus ang buong profile ng propesyonal, kredensyal, clinic, booking at mensahe. Makikita mo pa rin ang dati mong appointment sa Mga Appointment." : "Full professional profiles, credentials, clinics, booking and messaging are part of Plus. Your past appointments stay in Appointments."} />;
+  }
   const sp = s as unknown as Record<string, unknown> & {
     id: string; full_name: string; credentials_suffix: string | null; photo_path: string | null; status: string; user_id: string | null;
     bio: string | null; scope_of_practice: string | null; training: string | null; autism_experience: string | null; languages: string[];

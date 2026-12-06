@@ -1,4 +1,4 @@
-import { canEdit, getSession, requireChild } from "@/lib/session";
+import { canEdit, getPlan, getSession, requireChild } from "@/lib/session";
 import { loadLibrary, loadRecords } from "@/lib/data";
 import { SENSES } from "@/lib/modules";
 import { PageHeader } from "@/components/ui/server";
@@ -12,7 +12,7 @@ const RESPONSE_TONE: Record<string, "pink" | "sage" | "sky" | "amber" | "red" | 
 
 export default async function SensoryPage({ searchParams }: { searchParams: Promise<{ tab?: string; activity?: string }> }) {
   const { tab, activity } = await searchParams;
-  const { supabase, appUser } = await getSession();
+  const { supabase } = await getSession();
   const { child } = await requireChild();
   const [profile, obs, lib, edit, editAct] = await Promise.all([
     loadRecords(supabase, "sensory_profiles", child.id, "created_at"),
@@ -45,7 +45,7 @@ export default async function SensoryPage({ searchParams }: { searchParams: Prom
         { value: "activities", label: "Activity library", content: (
           <div className="space-y-4">
             <Alert>These are ideas to explore, not prescribed sensory interventions. Activities flagged “Professional guidance” should be discussed with an occupational therapist first.</Alert>
-            <ActivityLibrary library="sensory" activities={lib.activities as Activity[]} completions={lib.completions as unknown as Completion[]} childId={child.id} canEdit={editAct} isPremium={appUser.subscription_tier !== "free"} categories={["tactile", "visual", "auditory", "movement", "body_awareness", "taste", "smell", "custom"]} openId={activity} />
+            <ActivityLibrary library="sensory" activities={lib.activities as Activity[]} completions={lib.completions as unknown as Completion[]} childId={child.id} canEdit={editAct} isPremium={(await getPlan()).plus} categories={["tactile", "visual", "auditory", "movement", "body_awareness", "taste", "smell", "custom"]} openId={activity} />
           </div>
         ) },
       ]} />

@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui";
 import { PostCard } from "@/components/community/PostCard";
 import { JoinForm } from "@/components/community/Forms";
 import { cn } from "@/lib/utils";
+import { PlusGate } from "@/components/billing/PlusGate";
 
 type Tab = "feed" | "questions" | "groups" | "professionals" | "saved" | "settings" | null;
 
@@ -44,14 +45,10 @@ export async function CommunityShell({ tab, children, action }: { tab: Tab; chil
           ? `Naka-pause ang pag-post mo${member?.suspended_until ? ` hanggang ${new Date(member.suspended_until).toLocaleDateString("fil-PH")}` : ""} dahil sa paglabag sa alituntunin. Puwede ka pa ring magbasa.`
           : `Your posting is paused${member?.suspended_until ? ` until ${new Date(member.suspended_until).toLocaleDateString("en-PH")}` : ""} because of a guidelines issue. You can still read.`}</p>
       )}
-      {member && !hasPlus && !suspended && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-3 text-sm shadow-[var(--shadow-soft)]">
-          <span>{fil ? "Libre ang pagbasa. Para mag-post, mag-comment, mag-react at sumali sa grupo, kailangan ang Plus." : "Reading is free. Posting, commenting, reacting and joining groups need Plus."}</span>
-          <Link href="/billing" className="btn-secondary min-h-10">⭐ {fil ? "Tingnan ang Plus" : "See Plus"}</Link>
-        </div>
-      )}
       {action && hasPlus && <div className="mb-4">{action}</div>}
-      {children}
+      {hasPlus || tab === "professionals" ? children : (
+        <PlusGate lang={fil ? "fil" : "en"} feature={fil ? "Kasama sa Plus ang Parent Circle: magbasa, mag-post, mag-comment, mag-react at sumali sa mga pribadong support group." : "Parent Circle is part of Plus: read, post, comment, react and join private support groups."} />
+      )}
     </div>
   );
 }
@@ -96,7 +93,18 @@ export function Guidelines({ fil }: { fil: boolean }) {
 }
 
 export async function JoinScreen() {
-  const { fil, profile, t } = await getCommunity();
+  const { fil, profile, t, hasPlus } = await getCommunity();
+  if (!hasPlus) {
+    return (
+      <PlusGate lang={profile.language} feature={fil ? "Kasama sa Plus ang Parent Circle: magbasa, mag-post, mag-comment, mag-react at sumali sa mga pribadong support group." : "Parent Circle is part of Plus: read, post, comment, react and join private support groups."}>
+        <details className="rounded-2xl bg-white/80 p-4 text-sm">
+          <summary className="cursor-pointer font-medium">{fil ? "Propesyonal ka ba? Sumali para mag-apply ng beripikasyon (libre)" : "Are you a professional? Join to apply for verification (free)"}</summary>
+          <p className="mt-2 text-xs text-muted">{fil ? "Libre ang Parent Circle para sa mga beripikadong propesyonal. Makikita mo ang mga post kapag na-verify ka na." : "Parent Circle is free for verified professionals. You'll see posts once you're verified."}</p>
+          <div className="mt-3"><JoinForm lang={profile.language} suggestedName="" /></div>
+        </details>
+      </PlusGate>
+    );
+  }
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <section className="rounded-[var(--radius-card)] bg-gradient-to-br from-lavender-soft via-white to-pink/70 p-6 text-center shadow-[var(--shadow-soft)]">

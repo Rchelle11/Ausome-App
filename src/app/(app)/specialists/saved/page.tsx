@@ -1,5 +1,6 @@
+import { PlusGate } from "@/components/billing/PlusGate";
 import Link from "next/link";
-import { getSession } from "@/lib/session";
+import { getSession, getPlan } from "@/lib/session";
 import { loadCards } from "@/lib/specialists/data";
 import { EmptyState } from "@/components/ui";
 import { SpecialistCard, SpecialistShell } from "../_ui";
@@ -9,6 +10,7 @@ export const metadata = { title: "Saved specialists" };
 
 export default async function SavedSpecialists() {
   const { supabase, profile, user } = await getSession();
+  if (!(await getPlan()).plus) return <PlusGate lang={profile.language} feature={profile.language === "fil" ? "Kasama sa Plus ang Find a Specialist: mga beripikadong propesyonal, kredensyal, clinic, booking at mensahe." : "Find a Specialist is part of Plus: verified professionals, credentials, clinics, booking and messaging."} />;
   const lang = profile.language;
   const fil = lang === "fil";
   const { data } = await supabase.from("specialist_favorites").select("specialist_id,note,created_at").eq("user_id", user.id).order("created_at", { ascending: false });

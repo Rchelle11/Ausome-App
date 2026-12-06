@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarClock, Plus, Bell } from "lucide-react";
-import { getChildren, getSession, signedUrl } from "@/lib/session";
+import { getChildren, getPlan, getSession, signedUrl } from "@/lib/session";
 import { recentTimeline, regressionFlags, startOfToday } from "@/lib/data";
 import { getDict } from "@/lib/i18n";
 import { ageFromBirthday, formatDate, formatDateTime } from "@/lib/utils";
@@ -35,7 +35,7 @@ function HardMoment({ title, hint }: { title: string; hint: string }) {
 }
 
 export default async function DashboardPage() {
-  const { supabase, profile, appUser } = await getSession();
+  const { supabase, profile } = await getSession();
   const { active: child } = await getChildren();
   const d = getDict(profile.language);
   const hour = new Date().getHours();
@@ -75,7 +75,7 @@ export default async function DashboardPage() {
   const sleepMinutes = (sleepRes.data ?? []).reduce((sum, r) => sum + (r.end_at ? (Date.parse(r.end_at) - Date.parse(r.start_at)) / 60000 : 0), 0);
   const done = new Set((completions.data ?? []).map((c) => c.activity_id));
   let actQuery = supabase.from("activity_library").select("id,title,library,category,duration_min,review_status").is("owner_id", null).eq("published", true).limit(30);
-  if (appUser.subscription_tier === "free") actQuery = actQuery.eq("is_premium", false);
+  if (!(await getPlan()).plus) actQuery = actQuery.eq("is_premium", false);
   const { data: acts } = await actQuery;
   const pool = (acts ?? []).filter((a) => !done.has(a.id));
   const dayIndex = Math.floor(Date.now() / 86400000);

@@ -1,6 +1,7 @@
+import { PlusGate } from "@/components/billing/PlusGate";
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { getSession } from "@/lib/session";
+import { getSession, getPlan } from "@/lib/session";
 import { getCategories, loadCards } from "@/lib/specialists/data";
 import { CONCERNS, REGIONS, ROLE_NOTE } from "@/lib/specialists/text";
 import { Badge, Help } from "@/components/ui";
@@ -11,6 +12,7 @@ export const metadata = { title: "Find a Specialist" };
 
 export default async function SpecialistsHome() {
   const { supabase, profile, user } = await getSession();
+  if (!(await getPlan()).plus) return <PlusGate lang={profile.language} feature={profile.language === "fil" ? "Kasama sa Plus ang Find a Specialist: mga beripikadong propesyonal, kredensyal, clinic, booking at mensahe." : "Find a Specialist is part of Plus: verified professionals, credentials, clinics, booking and messaging."} />;
   const lang = profile.language;
   const fil = lang === "fil";
   const categories = await getCategories();

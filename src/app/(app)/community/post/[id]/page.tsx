@@ -19,6 +19,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const { edit } = await searchParams;
   const { supabase, member, user, profile, t, fil, suspended, hasPlus } = await getCommunity();
   if (!member) return <JoinScreen />;
+  if (!hasPlus) return <CommunityShell tab={null}>{null}</CommunityShell>;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const [{ data: raw }, { data: rawComments }, { data: categories }] = await Promise.all([
@@ -55,7 +56,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const closed = post.status !== "published"
     ? (fil ? "Hindi pa puwedeng magkomento habang sinusuri ang post." : "Comments are closed while the post is being reviewed.")
     : suspended ? (fil ? "Naka-pause ang pag-post mo sa ngayon." : "Your posting is paused for now.")
-    : !hasPlus ? (fil ? "Libre ang pagbasa. Kailangan ang Plus para mag-comment (Settings → Plan)." : "Reading is free. Commenting needs Plus (see Plan & billing).") : undefined;
+    : undefined;
 
   return (
     <CommunityShell tab={null}>

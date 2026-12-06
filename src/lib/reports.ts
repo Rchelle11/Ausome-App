@@ -15,6 +15,9 @@ export const REPORT_TYPES = [
   { value: "daily_living", label: "Daily living skills" },
 ] as const;
 export type ReportType = (typeof REPORT_TYPES)[number]["value"];
+/** Basic reports are included in Free; the focused reports and insights are part of Plus. */
+export const BASIC_REPORT_TYPES: readonly ReportType[] = ["summary", "milestones"];
+export const isBasicReport = (t: string) => (BASIC_REPORT_TYPES as readonly string[]).includes(t);
 
 type Row = Record<string, unknown>;
 export type ChartSpec = { data: Record<string, string | number>[]; xKey: string; bars: { key: string; label: string }[] };

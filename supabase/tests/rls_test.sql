@@ -33,15 +33,13 @@ insert into public.developmental_milestones (id, child_id, title, category) valu
 update public.developmental_milestones set status = 'emerging' where id = '22222222-2222-2222-2222-222222222222';
 select pg_temp.assert((select count(*) from public.milestone_observations where milestone_id = '22222222-2222-2222-2222-222222222222') = 2, 'milestone status history recorded');
 
--- free plan limit: a fourth child is rejected (the block rolls back the two test children)
+-- free plan limit: a second child is rejected
 do $$ begin
   insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Second', '2022-01-01');
-  insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Third', '2022-01-01');
-  insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Fourth', '2022-01-01');
   raise exception 'expected limit error';
 exception when others then
   if sqlerrm not like 'CHILD_LIMIT_REACHED%' then raise; end if;
-  raise notice 'ok - free plan limited to three children';
+  raise notice 'ok - free plan limited to one child';
 end $$;
 
 -- demo child does not count toward limit
@@ -164,7 +162,8 @@ insert into public.activity_library (id, owner_id, library, category, title) val
 update public.activity_library set review_status = 'approved', reviewed_by_name = 'Me' where id = '55555555-5555-5555-5555-555555555555';
 select pg_temp.assert((select review_status from public.activity_library where id = '55555555-5555-5555-5555-555555555555') = 'unreviewed', 'parent cannot self-approve activity');
 -- AI allowance consumes
-select pg_temp.assert(public.consume_ai_message() >= 0, 'AI allowance consumed');
+select pg_temp.assert(public.reserve_ai_credit('a1000000-0000-0000-0000-000000000001') = 299, 'plus: 300 credits, one reserved');
+select pg_temp.assert(public.settle_ai_credit('a1000000-0000-0000-0000-000000000001', true) = 299, 'AI credit charged');
 select pg_temp.assert((select ai_messages_used from public.users where id = '00000000-0000-0000-0000-00000000000a') = 1, 'AI usage counted');
 do $$ begin
   update public.users set subscription_tier = 'free' where id = '00000000-0000-0000-0000-00000000000a';
@@ -256,25 +255,22 @@ end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 select pg_temp.assert((select count(*) from public.community_posts) = 0, 'non-members cannot read community posts');
 select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'community-media') = 0, 'non-members cannot see community images');
+-- Free parents who join still cannot read, post, react or join groups
 insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-00000000000b', 'Papa B', now());
--- Free members can read but not post, comment, react or join groups
-do $$ begin
-  insert into public.community_posts (author_id, body) values ('00000000-0000-0000-0000-00000000000b', 'free post');
-  raise exception 'expected RLS error';
-exception when insufficient_privilege then raise notice 'ok - free members cannot post';
-end $$;
+select pg_temp.assert((select count(*) from public.community_posts) = 0, 'free parents cannot read Parent Circle posts');
 do $$ begin
   insert into public.community_reactions (user_id, post_id, kind) values ('00000000-0000-0000-0000-00000000000b', '66666666-0000-0000-0000-000000000001', 'love');
   raise exception 'expected RLS error';
-exception when insufficient_privilege then raise notice 'ok - free members cannot react';
+exception when insufficient_privilege then raise notice 'ok - free parents cannot react';
 end $$;
 do $$ begin
-  insert into public.community_group_members (group_id, user_id) select id, '00000000-0000-0000-0000-00000000000b' from public.community_groups where slug = 'feeding-support';
+  insert into public.community_posts (author_id, body) values ('00000000-0000-0000-0000-00000000000b', 'free post');
   raise exception 'expected RLS error';
-exception when insufficient_privilege then raise notice 'ok - free members cannot join groups';
+exception when insufficient_privilege then raise notice 'ok - free parents cannot post';
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.com');
 select public.admin_set_user('00000000-0000-0000-0000-00000000000b', 'parent', 'plus', false);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 select pg_temp.assert((select count(*) from public.community_posts) = 2, 'member sees published public posts only (not held, not group)');
 select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'community-media') = 1, 'member sees image of a visible post');
@@ -319,6 +315,9 @@ delete from public.community_blocks;
 reset role;
 insert into public.community_members (user_id, display_name, accepted_guidelines_at) values
   ('00000000-0000-0000-0000-00000000000c', 'Ate C', now()), ('00000000-0000-0000-0000-00000000000f', 'Tita F', now());
+select set_config('littlesteps.internal', 'on', false);
+update public.users set subscription_tier = 'plus' where id in ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000f');
+select set_config('littlesteps.internal', '', false);
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c', 'carer.c@example.com');
 insert into public.community_reports (reporter_id, post_id, reason) values ('00000000-0000-0000-0000-00000000000c', '66666666-0000-0000-0000-000000000001', 'harassment');
@@ -851,6 +850,126 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000d', 'admin.d@example.
 select public.admin_reply_support((select id from public.support_requests limit 1), 'resolved', 'Go to Plan and billing, then Renew now.');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'parent.b@example.com');
 select pg_temp.assert((select admin_reply is not null and status = 'resolved' from public.support_requests limit 1), 'support reply visible to the parent');
+
+
+-- ===========================================================================
+-- Subscription plans: Free gates, AI Support Credits, expiry
+-- ===========================================================================
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e1', 'parent.e@example.com');
+-- relist the test professional (an earlier test expired the licence)
+select set_config('littlesteps.internal', 'on', false);
+update public.specialist_credentials set status = 'verified', expires_on = current_date + 400 where id = 'aaaaaaaa-0000-0000-0000-0000000000c1';
+update public.specialists set status = 'verified' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select set_config('littlesteps.internal', '', false);
+select pg_temp.assert(public.specialist_listed('aaaaaaaa-0000-0000-0000-000000000001'), 'test professional listed again');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1', 'parent.e@example.com');
+select pg_temp.assert((select subscription_tier from public.users where id = '00000000-0000-0000-0000-0000000000e1') = 'free', 'new parent starts on Free');
+select pg_temp.assert(not public.plus_access(), 'free parent has no Plus access');
+insert into public.child_profiles (id, owner_id, name, birthday) values ('eeeeeeee-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000e1', 'Tala', '2022-05-01');
+do $$ begin
+  insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-0000000000e1', 'Second', '2022-01-01');
+  raise exception 'expected limit error';
+exception when others then if sqlerrm not like 'CHILD_LIMIT_REACHED%' then raise; end if; raise notice 'ok - free parent can create only one child';
+end $$;
+-- AI credits: 20 a month, reserve/settle, refunds, duplicates, never negative
+select pg_temp.assert((public.my_ai_credits() ->> 'allowance')::int = 20, 'free parent gets 20 AI credits');
+select pg_temp.assert(public.reserve_ai_credit('e1000000-0000-0000-0000-000000000001') = 19, 'credit reserved');
+do $$ begin perform public.reserve_ai_credit('e1000000-0000-0000-0000-000000000001'); raise exception 'expected duplicate error';
+exception when others then if sqlerrm <> 'DUPLICATE_REQUEST' then raise; end if; raise notice 'ok - same request is never charged twice'; end $$;
+select public.settle_ai_credit('e1000000-0000-0000-0000-000000000001', false);
+select pg_temp.assert((public.my_ai_credits() ->> 'remaining')::int = 20, 'failed request is refunded');
+do $$ begin perform public.settle_ai_credit('e1000000-0000-0000-0000-000000000001', true); raise exception 'expected error';
+exception when others then if sqlerrm <> 'NOT_RESERVED' then raise; end if; raise notice 'ok - a settled request cannot be charged later'; end $$;
+do $$ declare i int; begin
+  for i in 1..20 loop
+    perform public.reserve_ai_credit(gen_random_uuid());
+  end loop;
+end $$;
+update public.ai_credit_events set status = 'charged' where false;  -- no update policy: no effect
+select pg_temp.assert((public.my_ai_credits() ->> 'remaining')::int = 0, 'allowance used up');
+do $$ begin perform public.reserve_ai_credit(gen_random_uuid()); raise exception 'expected limit';
+exception when others then if sqlerrm <> 'AI_LIMIT_REACHED' then raise; end if; raise notice 'ok - no negative balance'; end $$;
+select pg_temp.assert((select count(*) from public.ai_credit_events) = 21, 'usage history visible to the parent');
+do $$ begin
+  insert into public.ai_credit_events (user_id, request_id, period_start, status) values ('00000000-0000-0000-0000-0000000000e1', gen_random_uuid(), current_date, 'refunded');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - credits cannot be written from the browser'; end $$;
+-- no rollover: last month's usage does not count, and there is no carried balance
+reset role;
+update public.ai_credit_events set period_start = (public.ai_credit_period() - interval '1 month')::date where user_id = '00000000-0000-0000-0000-0000000000e1';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1', 'parent.e@example.com');
+select pg_temp.assert((public.my_ai_credits() ->> 'remaining')::int = 20, 'new month: fresh 20 credits, no rollover');
+-- Find a Specialist, booking, messaging, sharing: Plus only
+select pg_temp.assert((select count(*) from public.specialists) = 0, 'free parent cannot see specialist profiles');
+select pg_temp.assert((select count(*) from public.specialist_clinics) = 0, 'free parent cannot see clinic details');
+select pg_temp.assert((select count(*) from public.specialist_search()) = 0, 'free parent cannot search the directory');
+select pg_temp.assert((select count(*) from public.specialist_public_credentials('aaaaaaaa-0000-0000-0000-000000000001')) = 0, 'free parent cannot see credentials');
+do $$ begin
+  insert into public.conversations (parent_id, specialist_id) values ('00000000-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-000000000001');
+  raise exception 'expected error';
+exception when others then if sqlerrm <> 'PLUS_REQUIRED' then raise; end if; raise notice 'ok - free parent cannot start a conversation with a professional'; end $$;
+do $$ begin
+  insert into public.appointment_bookings (parent_id, child_id, specialist_id, mode, starts_at, ends_at, child_label)
+  values ('00000000-0000-0000-0000-0000000000e1', 'eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'online', now() + interval '3 days', now() + interval '3 days 1 hour', 'Tala');
+  raise exception 'expected error';
+exception when others then if sqlerrm <> 'PLUS_REQUIRED' then raise; end if; raise notice 'ok - free parent cannot book'; end $$;
+do $$ begin
+  insert into public.appointment_requests (parent_id, child_id, specialist_id) values ('00000000-0000-0000-0000-0000000000e1', 'eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001');
+  raise exception 'expected error';
+exception when others then if sqlerrm <> 'PLUS_REQUIRED' then raise; end if; raise notice 'ok - free parent cannot request appointments'; end $$;
+-- Parent Circle and premium activities: Plus only
+insert into public.community_members (user_id, display_name, accepted_guidelines_at) values ('00000000-0000-0000-0000-0000000000e1', 'Parent E', now());
+do $$ begin
+  insert into public.community_posts (author_id, body) values ('00000000-0000-0000-0000-0000000000e1', 'Hello everyone, first post here');
+  raise exception 'expected RLS error';
+exception when insufficient_privilege then raise notice 'ok - free parent cannot post in Parent Circle'; end $$;
+select pg_temp.assert((select count(*) from public.community_posts) = 0, 'free parent cannot read Parent Circle');
+select pg_temp.assert((select count(*) from public.activity_library where is_premium) = 0, 'premium activities hidden on Free');
+select pg_temp.assert((select count(*) from public.activity_library where not is_premium) >= 20, 'free activities still available');
+
+-- Plus (Parent A): yearly gets 300 every month, sees everything
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'parent.a@example.com');
+reset role;
+insert into public.subscriptions (user_id, billing_cycle, status, current_period_start, current_period_end)
+values ('00000000-0000-0000-0000-00000000000a', 'yearly', 'active', now() - interval '40 days', now() + interval '325 days')
+on conflict (user_id) do update set billing_cycle = 'yearly', status = 'active', current_period_start = excluded.current_period_start, current_period_end = excluded.current_period_end;
+set role authenticated;
+select pg_temp.assert(public.plus_access(), 'active yearly Plus has access');
+select pg_temp.assert((public.my_ai_credits() ->> 'allowance')::int = 300, 'yearly Plus gets 300 credits this month');
+select pg_temp.assert((select count(*) from public.activity_library where is_premium) > 0, 'Plus sees premium activities');
+select pg_temp.assert((select count(*) from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 1, 'Plus sees verified professionals');
+create temp table before_expiry as select
+  (select count(*) from public.child_profiles where owner_id = '00000000-0000-0000-0000-00000000000a') kids,
+  (select count(*) from public.appointment_bookings where parent_id = '00000000-0000-0000-0000-00000000000a') bookings,
+  (select count(*) from public.messages) msgs;
+
+-- Paid period ends (before the daily job runs): access stops at once, data stays
+reset role;
+update public.subscriptions set current_period_end = now() - interval '1 minute' where user_id = '00000000-0000-0000-0000-00000000000a';
+set role authenticated;
+select pg_temp.assert(not public.plus_access(), 'Plus ends exactly at the end of the paid period');
+select pg_temp.assert((public.my_ai_credits() ->> 'allowance')::int = 20, 'expired Plus returns to 20 credits');
+select pg_temp.assert((select kids from before_expiry) = (select count(*) from public.child_profiles where owner_id = '00000000-0000-0000-0000-00000000000a'), 'children preserved after expiry');
+select pg_temp.assert((select bookings from before_expiry) = (select count(*) from public.appointment_bookings where parent_id = '00000000-0000-0000-0000-00000000000a'), 'appointments preserved after expiry');
+select pg_temp.assert((select msgs from before_expiry) = (select count(*) from public.messages), 'messages preserved after expiry');
+select pg_temp.assert((select count(*) from public.specialists where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 1, 'professional you booked stays visible in your history');
+do $$ begin
+  insert into public.messages (conversation_id, sender_id, body) select id, '00000000-0000-0000-0000-00000000000a', 'After expiry' from public.conversations where parent_id = '00000000-0000-0000-0000-00000000000a' limit 1;
+  raise exception 'expected error';
+exception when others then if sqlerrm <> 'PLUS_REQUIRED' then raise; end if; raise notice 'ok - expired Plus cannot send new messages'; end $$;
+do $$ begin
+  insert into public.child_profiles (owner_id, name, birthday) values ('00000000-0000-0000-0000-00000000000a', 'Another', '2022-01-01');
+  raise exception 'expected limit';
+exception when others then if sqlerrm not like 'CHILD_LIMIT_REACHED%' then raise; end if; raise notice 'ok - expired Plus cannot add children'; end $$;
+-- the daily job moves the account to Free and keeps the data
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select public.process_subscriptions();
+select pg_temp.assert((select subscription_tier from public.users where id = '00000000-0000-0000-0000-00000000000a') = 'free', 'expired subscription returns the account to Free');
+select pg_temp.assert((select count(*) from public.child_profiles where owner_id = '00000000-0000-0000-0000-00000000000a') = (select kids from before_expiry), 'no child data deleted on downgrade');
 
 -- Account deletion removes the account and everything it owns
 reset role;

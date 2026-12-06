@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { getSession } from "@/lib/session";
+import { getPlan, getSession } from "@/lib/session";
 import { BOOKING_STATUS, phTime } from "@/lib/specialists/text";
 import { Badge } from "@/components/ui";
 import { ThreadClient, type Msg } from "./ThreadClient";
@@ -36,6 +36,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
     ...m, attachments: (atts ?? []).filter((a) => a.message_id === m.id).map((a) => ({ id: a.id, path: a.storage_path, name: a.file_name, mime: a.mime_type })),
   }));
   const iBlocked = !!other && (blocks ?? []).some((b) => b.blocked_id === other.user_id);
+  // Professionals are never charged; parents need Plus to send (the database enforces this too).
+  const canSend = me.role === "professional" || (await getPlan()).plus;
   const linked = (bookings ?? []).find((b) => b.id === conv.booking_id) ?? (bookings ?? [])[0];
 
   return (
@@ -54,7 +56,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         </Link>
       )}
       <ThreadClient lang={lang} conversationId={id} userId={user.id} otherId={other?.user_id ?? null} otherName={other?.display_name ?? ""}
-        otherLastRead={other?.last_read_at ?? null} archived={me.archived} iBlocked={iBlocked} initial={messages} bookingId={linked?.id ?? null} />
+        otherLastRead={other?.last_read_at ?? null} archived={me.archived} iBlocked={iBlocked} initial={messages} bookingId={linked?.id ?? null} canSend={canSend} />
     </div>
   );
 }

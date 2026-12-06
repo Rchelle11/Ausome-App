@@ -1,7 +1,8 @@
+import { PlusGate } from "@/components/billing/PlusGate";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Mail, Phone } from "lucide-react";
-import { canEdit, requireChild, getSession } from "@/lib/session";
+import { canEdit, requireChild, getSession, getPlan } from "@/lib/session";
 import { Alert } from "@/components/ui";
 import { SpecialistShell } from "../../_ui";
 import { RequestForm } from "../../_client";
@@ -12,6 +13,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, profile, user } = await getSession();
+  if (!(await getPlan()).plus) return <PlusGate lang={profile.language} feature={profile.language === "fil" ? "Kasama sa Plus ang Find a Specialist: mga beripikadong propesyonal, kredensyal, clinic, booking at mensahe." : "Find a Specialist is part of Plus: verified professionals, credentials, clinics, booking and messaging."} />;
   const { child } = await requireChild();
   const lang = profile.language;
   const fil = lang === "fil";

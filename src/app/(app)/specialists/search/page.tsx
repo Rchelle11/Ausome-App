@@ -1,5 +1,6 @@
+import { PlusGate } from "@/components/billing/PlusGate";
 import Link from "next/link";
-import { getSession } from "@/lib/session";
+import { getSession, getPlan } from "@/lib/session";
 import { getCategories, PAGE, searchSpecialists, type SearchParams } from "@/lib/specialists/data";
 import { CONCERNS, LANGUAGES, REGIONS } from "@/lib/specialists/text";
 import { Alert, Help } from "@/components/ui";
@@ -13,6 +14,7 @@ const KEYS = ["q", "category", "concern", "region", "city", "online", "inperson"
 export default async function SpecialistSearch({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const { profile } = await getSession();
+  if (!(await getPlan()).plus) return <PlusGate lang={profile.language} feature={profile.language === "fil" ? "Kasama sa Plus ang Find a Specialist: mga beripikadong propesyonal, kredensyal, clinic, booking at mensahe." : "Find a Specialist is part of Plus: verified professionals, credentials, clinics, booking and messaging."} />;
   const lang = profile.language;
   const fil = lang === "fil";
   const [categories, result] = await Promise.all([getCategories(), searchSpecialists(sp)]);

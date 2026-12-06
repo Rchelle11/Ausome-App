@@ -18,6 +18,7 @@ const NOT_SIGNED_IN = { ok: false as const, error: "Please sign in again." };
 
 function friendly(message: string, fil: boolean): string {
   const m: [RegExp, string, string][] = [
+    [/PLUS_REQUIRED/, "This is part of LittleSteps Plus. Upgrade to book, message and share records with professionals.", "Kasama ito sa LittleSteps Plus. Mag-upgrade para mag-book, mag-message at magbahagi ng records sa propesyonal."],
     [/NO_RELATIONSHIP/, "You can message a professional after you book, send a request or share records with them.", "Puwede kang mag-message sa propesyonal pagkatapos mag-book, magpadala ng request o magbahagi ng records."],
     [/MESSAGING_NOT_AVAILABLE/, "This professional can't receive messages in LittleSteps yet.", "Hindi pa makakatanggap ng mensahe ang propesyonal na ito sa LittleSteps."],
     [/BLOCKED/, "Messages between you are blocked.", "Naka-block ang mga mensahe sa pagitan ninyo."],

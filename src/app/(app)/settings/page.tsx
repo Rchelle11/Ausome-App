@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSession } from "@/lib/session";
+import { getPlan, getSession } from "@/lib/session";
 import { formatDate, humanize } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/server";
 import { Badge } from "@/components/ui";
@@ -9,6 +9,7 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const { supabase, user, appUser, profile } = await getSession();
+  const { plus } = await getPlan();
   const [{ data: shared }, { data: prefs }] = await Promise.all([
     supabase.from("caregiver_permissions").select("id,role,permission_level,areas,status,child_profiles(name)").eq("user_id", user.id).eq("status", "active"),
     supabase.from("notification_preferences").select("messages,appointments,community,subscription,verification,reminders,email_enabled,email_messages,email_appointments").eq("user_id", user.id).maybeSingle(),
@@ -32,10 +33,10 @@ export default async function SettingsPage() {
       </section>
       <section className="card scroll-mt-20" id="plan">
         <h2 className="h2 mb-1">Plan</h2>
-        <p className="mb-3 text-sm text-muted">Your current plan: <strong>{appUser.subscription_tier === "plus" ? "Plus" : "Free"}</strong>. Free includes up to 3 children; Plus up to 10 and full Parent Circle participation.</p>
+        <p className="mb-3 text-sm text-muted">Your current plan: <strong>{plus ? "Plus" : "Free"}</strong>. Free includes 1 child profile and 20 AI Support Credits a month; Plus adds up to 10 children, Find a Specialist, booking, messages, Parent Circle and 300 credits a month.</p>
         <div className="flex flex-wrap gap-2">
           <Link href="/billing" className="btn-secondary">Plan and billing</Link>
-          {appUser.subscription_tier !== "plus" && <Link href="/billing" className="btn-primary">See Plus</Link>}
+          {!plus && <Link href="/billing" className="btn-primary">Upgrade to Plus</Link>}
         </div>
         <p className="mt-2 text-xs text-muted">Demo children don&apos;t count toward the child limit.</p>
       </section>
