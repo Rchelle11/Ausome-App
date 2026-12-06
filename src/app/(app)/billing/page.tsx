@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { CHILD_LIMIT, peso, tierOf } from "@/lib/plans";
 import { Badge, EmptyState } from "@/components/ui";
