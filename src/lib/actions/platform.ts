@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { siteUrl } from "@/lib/env";
 import { purgeAccount } from "@/lib/platform/purge";
 import type { ActionResult } from "./records";
 import { PROSPECT_STATUSES, SUPPORT_CATEGORIES } from "@/lib/platform/text";
@@ -174,5 +175,46 @@ export async function adminDeleteUser(userId: string, confirmEmail: string): Pro
   if (!ok) return { ok: false, error: "We couldn't delete the account right now. Please try again." };
   revalidatePath("/admin");
   revalidatePath("/specialists");
+  return { ok: true };
+}
+
+const inviteSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email").max(160),
+  name: z.string().trim().min(2, "Enter the person's name").max(80),
+  role: z.enum(["parent", "professional", "reviewer", "admin"]),
+});
+
+/**
+ * Admin: adds a user with a chosen role. LittleSteps emails them an invitation link; they choose
+ * their own password (the admin never sets or sees it). Parent and professional roles come from
+ * the sign-up rules in the database; reviewer and admin are granted through admin_set_user,
+ * which checks again that the caller is an admin.
+ */
+export async function adminInviteUser(input: z.input<typeof inviteSchema>): Promise<ActionResult> {
+  const c = await admin(); if (!c) return FORBIDDEN;
+  const p = inviteSchema.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid values" };
+  const svc = createAdminClient();
+  if (!svc) return { ok: false, error: "Adding users isn't set up on this server (missing service key)." };
+  const { email, name, role } = p.data;
+  const { data, error } = await svc.auth.admin.inviteUserByEmail(email, {
+    data: { display_name: name, account_type: role === "professional" ? "professional" : "parent" },
+    redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent("/reset-password?welcome=1")}`,
+  });
+  if (error || !data.user) {
+    if (/already|registered|exists/i.test(error?.message ?? "")) return { ok: false, error: "This email already has an account. Change its role in the list instead." };
+    if (/rate limit/i.test(error?.message ?? "")) return { ok: false, error: "Too many emails were sent recently. Please try again in an hour." };
+    return { ok: false, error: "We couldn't send the invitation. Please try again." };
+  }
+  if (role === "reviewer" || role === "admin") {
+    const { error: roleErr } = await c.supabase.rpc("admin_set_user", { p_user: data.user.id, p_role: role, p_tier: "free", p_disabled: false });
+    if (roleErr) {
+      // Never leave an account behind with a role the admin didn't ask for.
+      await svc.auth.admin.deleteUser(data.user.id).catch(() => undefined);
+      return { ok: false, error: "We couldn't set that role, so the invitation was cancelled." };
+    }
+  }
+  await c.supabase.rpc("log_event", { p_action: "admin.user_invite", p_child: null, p_details: { user_id: data.user.id, role } });
+  revalidatePath("/admin");
   return { ok: true };
 }

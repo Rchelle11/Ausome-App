@@ -35,4 +35,7 @@ describe("role portals", () => {
     expect(redirectFor("reviewer", "/admin")).toBeNull();
     expect(redirectFor("admin", "/specialists/search")).toBeNull();
   });
+  it("lets every role set a new password", () => {
+    for (const r of ["parent", "professional", "admin", "reviewer"]) expect(redirectFor(r, "/reset-password")).toBeNull();
+  });
 });

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, ClipboardCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge, ConfirmButton, EmptyState, Modal, useToast } from "@/components/ui";
 import { deleteContent, deleteGlobalActivity, saveContent, saveGlobalActivity, setUser, submitReview, type ActivityInput, type ContentInput } from "@/lib/actions/admin";
-import { adminDeleteUser } from "@/lib/actions/platform";
+import { adminDeleteUser, adminInviteUser } from "@/lib/actions/platform";
 import { formatDate, formatDateTime, humanize } from "@/lib/utils";
 
 type Review = { id: string; content_id: string | null; activity_id: string | null; reviewer_name: string; reviewer_credentials: string | null; decision: string; comments: string | null; content_version: number | null; created_at: string };
@@ -264,5 +264,54 @@ export function ActivityManager({ items, reviews, isAdmin }: { items: ActivityRo
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing === "new" ? "New activity" : "Edit activity"} wide>{editing && <ActivityForm item={editing === "new" ? undefined : editing} onDone={done} />}</Modal>
       <Modal open={!!reviewing} onClose={() => setReviewing(null)} title={`Review: ${reviewing?.title ?? ""}`}>{reviewing && <ReviewForm target="activity" id={reviewing.id} onDone={done} />}</Modal>
     </div>
+  );
+}
+
+const ROLE_HELP: Record<string, string> = {
+  parent: "Parent Portal: child profiles, tracker, activities, AI Assistant, Parent Circle. Free plan to start.",
+  professional: "Professional Portal: they complete their profile and upload credentials. Not shown to parents until you approve them.",
+  reviewer: "Reviewer Portal: can review content and the community. No access to user accounts or billing.",
+  admin: "Full access to every account, verification, subscriptions and settings.",
+};
+
+/** Adds a user with a role. They get an email invitation and choose their own password. */
+export function AddUserButton() {
+  const toast = useToast();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState({ name: "", email: "", role: "parent" as "parent" | "professional" | "reviewer" | "admin" });
+  const [confirmAdmin, setConfirmAdmin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" className="btn-primary" onClick={() => { setV({ name: "", email: "", role: "parent" }); setConfirmAdmin(false); setError(null); setOpen(true); }}><Plus className="h-4 w-4" />Add user</button>
+      <Modal open={open} onClose={() => !busy && setOpen(false)} title="Add a user">
+        <form className="space-y-4" onSubmit={async (e) => {
+          e.preventDefault(); setBusy(true); setError(null);
+          const r = await adminInviteUser(v);
+          setBusy(false);
+          if (r.ok) { setOpen(false); toast(`Invitation sent to ${v.email}`); router.refresh(); } else setError(r.error);
+        }}>
+          <label className="block"><span className="label">Full name</span><input className="input" required minLength={2} maxLength={80} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
+          <label className="block"><span className="label">Email</span><input className="input" type="email" required value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} autoComplete="off" /></label>
+          <label className="block"><span className="label">Role</span>
+            <select className="input" value={v.role} onChange={(e) => { setV({ ...v, role: e.target.value as typeof v.role }); setConfirmAdmin(false); }}>
+              <option value="parent">Parent</option><option value="professional">Professional</option><option value="reviewer">Reviewer</option><option value="admin">Admin</option>
+            </select>
+            <span className="mt-1 block text-xs text-muted">{ROLE_HELP[v.role]}</span></label>
+          {v.role === "admin" && (
+            <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-lavender" checked={confirmAdmin} onChange={(e) => setConfirmAdmin(e.target.checked)} />
+              I trust this person with full admin access to all families&apos; and professionals&apos; data.</label>
+          )}
+          <p className="text-xs text-muted">We email them an invitation link. They choose their own password; you never see it. The link works once.</p>
+          {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+            <button className="btn-primary" disabled={busy || (v.role === "admin" && !confirmAdmin)}>{busy ? "Sending…" : "Send invitation"}</button>
+          </div>
+        </form>
+      </Modal>
+    </>
   );
 }

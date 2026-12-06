@@ -18,7 +18,7 @@ const startsWith = (path: string, prefix: string) => path === prefix || path.sta
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Pages a professional account may open (everything parent-only is closed). */
-const PROFESSIONAL_ALLOWED = ["/professional", "/pro", "/messages", "/notifications", "/settings", "/support", "/community"];
+const PROFESSIONAL_ALLOWED = ["/professional", "/pro", "/messages", "/notifications", "/settings", "/support", "/community", "/reset-password"];
 /** Pages only professionals (or staff) may open. */
 const PROFESSIONAL_ONLY = ["/professional", "/pro"];
 const STAFF_ONLY = ["/admin"];

@@ -169,7 +169,7 @@ export function ForgotForm() {
   );
 }
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ welcome = false }: { welcome?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const schema = z.object({ password, confirm: z.string() }).refine((v) => v.password === v.confirm, { message: "Passwords don't match", path: ["confirm"] });
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema) });
@@ -180,7 +180,8 @@ export function ResetPasswordForm() {
       if (error) return setError(error.message);
       window.location.assign("/");
     })}>
-      <h1 className="h2">Choose a new password</h1>
+      {welcome ? <div><h1 className="h2">Welcome to LittleSteps!</h1><p className="mt-1 text-sm text-muted">You were invited by the LittleSteps team. Choose a password to finish setting up your account.</p></div>
+        : <h1 className="h2">Choose a new password</h1>}
       <div><label className="label" htmlFor="password">New password</label><input id="password" type="password" autoComplete="new-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>
       <div><label className="label" htmlFor="confirm">Confirm password</label><input id="confirm" type="password" autoComplete="new-password" className="input" {...register("confirm")} /><FieldError msg={errors.confirm?.message} /></div>
       {error && <Alert tone="danger">{error}</Alert>}

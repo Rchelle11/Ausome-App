@@ -5,7 +5,7 @@ import { formatDateTime, humanize } from "@/lib/utils";
 import { PageHeader, StatCard } from "@/components/ui/server";
 import { Alert, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { UserRow, ContentManager, ActivityManager, type ContentRow, type ActivityRow } from "./AdminClient";
+import { UserRow, AddUserButton, ContentManager, ActivityManager, type ContentRow, type ActivityRow } from "./AdminClient";
 import { CredentialReview, DetailVerify, ExpiryCheckButton, GuideReviewForm, ListingReview, OpenCredentialDoc } from "./SpecialistAdmin";
 import { CREDENTIAL_TYPES, feeRange, PAYMENTS, regionName, SERVICES, VERIFY_STATUS, WEEKDAYS } from "@/lib/specialists/text";
 import { MessageReports } from "./MessageReports";
@@ -101,6 +101,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const { data } = await query;
     body = (
       <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="h2">Users</h2><AddUserButton /></div>
         <form className="flex gap-2"><input type="hidden" name="tab" value="users" />{roleFilter && <input type="hidden" name="role" value={roleFilter} />}<input name="q" defaultValue={q} className="input" placeholder="Search by email" /><button className="btn-soft">Search</button></form>
         <nav className="flex flex-wrap gap-2" aria-label="Filter by account type">
           {[["", "All"], ["parent", "Parents"], ["professional", "Professionals"], ["staff", "Admins & reviewers"]].map(([k, label]) => (
