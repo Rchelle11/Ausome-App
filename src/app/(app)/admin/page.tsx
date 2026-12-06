@@ -31,8 +31,9 @@ const TABS = [
   { value: "errors", label: "Errors", admin: true },
 ];
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
-  const { tab: rawTab = "overview", q = "" } = await searchParams;
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; role?: string }> }) {
+  const sp = await searchParams;
+  const { tab: rawTab = "overview", q = "" } = sp;
   const { supabase, appUser } = await getSession();
   const isAdmin = appUser.app_role === "admin";
   if (!isAdmin && appUser.app_role !== "reviewer") notFound();
@@ -94,14 +95,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   } else if (tab === "users") {
     let query = supabase.from("users").select("id,email,app_role,subscription_tier,disabled,ai_messages_used,created_at").order("created_at", { ascending: false }).limit(200);
     if (q) query = query.ilike("email", `%${q.replace(/[%_]/g, "")}%`);
+    const roleFilter = ["parent", "professional", "staff"].includes(sp.role ?? "") ? sp.role! : "";
+    if (roleFilter === "staff") query = query.in("app_role", ["admin", "reviewer"]);
+    else if (roleFilter) query = query.eq("app_role", roleFilter);
     const { data } = await query;
     body = (
       <div className="space-y-3">
-        <form className="flex gap-2"><input type="hidden" name="tab" value="users" /><input name="q" defaultValue={q} className="input" placeholder="Search by email" /><button className="btn-soft">Search</button></form>
+        <form className="flex gap-2"><input type="hidden" name="tab" value="users" />{roleFilter && <input type="hidden" name="role" value={roleFilter} />}<input name="q" defaultValue={q} className="input" placeholder="Search by email" /><button className="btn-soft">Search</button></form>
+        <nav className="flex flex-wrap gap-2" aria-label="Filter by account type">
+          {[["", "All"], ["parent", "Parents"], ["professional", "Professionals"], ["staff", "Admins & reviewers"]].map(([k, label]) => (
+            <Link key={k} href={`/admin?tab=users${k ? `&role=${k}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              className={`rounded-full px-3 py-1 text-sm ${roleFilter === k ? "bg-lavender-strong text-white" : "bg-white text-ink ring-1 ring-line hover:bg-lavender-soft"}`}>{label}</Link>
+          ))}
+        </nav>
         <p className="text-xs text-muted">Plan changes are manual — no payments are collected in this version.</p>
         <div className="card overflow-x-auto p-0">
           <table className="w-full min-w-[760px] text-sm">
-            <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Plan</th><th className="p-3">Disabled</th><th className="p-3">AI used</th><th className="p-3">Joined</th><th className="p-3" /></tr></thead>
+            <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Plan</th><th className="p-3">Disabled</th><th className="p-3">AI used</th><th className="p-3">Joined</th><th className="p-3" /><th className="p-3" /></tr></thead>
             <tbody>{(data ?? []).map((u) => <UserRow key={u.id} user={u} self={u.id === appUser.id} />)}</tbody>
           </table>
         </div>

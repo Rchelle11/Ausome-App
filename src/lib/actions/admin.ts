@@ -17,7 +17,7 @@ async function staff(requireAdmin = false) {
 const FORBIDDEN = { ok: false as const, error: "You don't have permission to do this." };
 const dbError = (m: string) => ({ ok: false as const, error: m.includes("row-level") || m.includes("Forbidden") ? FORBIDDEN.error : m });
 
-const userSchema = z.object({ id: z.string().uuid(), role: z.enum(["parent", "therapist", "reviewer", "admin"]), tier: z.enum(["free", "plus"]), disabled: z.boolean() });
+const userSchema = z.object({ id: z.string().uuid(), role: z.enum(["parent", "professional", "reviewer", "admin"]), tier: z.enum(["free", "plus"]), disabled: z.boolean() });
 export async function setUser(input: z.infer<typeof userSchema>): Promise<ActionResult> {
   const p = userSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid values" };

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, ClipboardCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge, ConfirmButton, EmptyState, Modal, useToast } from "@/components/ui";
 import { deleteContent, deleteGlobalActivity, saveContent, saveGlobalActivity, setUser, submitReview, type ActivityInput, type ContentInput } from "@/lib/actions/admin";
+import { adminDeleteUser } from "@/lib/actions/platform";
 import { formatDate, formatDateTime, humanize } from "@/lib/utils";
 
 type Review = { id: string; content_id: string | null; activity_id: string | null; reviewer_name: string; reviewer_credentials: string | null; decision: string; comments: string | null; content_version: number | null; created_at: string };
@@ -35,7 +36,49 @@ export function UserRow({ user, self }: { user: { id: string; email: string; app
         setBusy(false);
         if (r.ok) { toast("User updated"); router.refresh(); } else toast(r.error, "error");
       }}>Save</button></td>
+      <td className="p-3">{!self && user.app_role !== "admin" && <DeleteUserButton id={user.id} email={user.email} role={user.app_role} />}</td>
     </tr>
+  );
+}
+
+/** Permanently deletes a parent or professional account after the admin types its email. */
+function DeleteUserButton({ id, email, role }: { id: string; email: string; role: string }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pro = role === "professional";
+  return (
+    <>
+      <button type="button" className="btn-ghost min-h-9 text-red-700" aria-label={`Delete ${email}`} onClick={() => { setTyped(""); setOpen(true); }}><Trash2 className="h-4 w-4" />Delete</button>
+      <Modal open={open} onClose={() => !busy && setOpen(false)} title="Delete account permanently">
+        <form className="space-y-4" onSubmit={async (e) => {
+          e.preventDefault(); setBusy(true);
+          const r = await adminDeleteUser(id, typed);
+          setBusy(false);
+          if (r.ok) { setOpen(false); toast("Account deleted"); router.refresh(); } else toast(r.error, "error");
+        }}>
+          <p className="text-sm">You are deleting <strong>{email}</strong> ({humanize(role)}). This cannot be undone.</p>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+            {pro ? <>
+              <li>Their listing is removed from Find a Specialist, with its credentials, photo and uploaded documents.</li>
+              <li>Parents keep their own booking history; it no longer links to this professional.</li>
+            </> : <>
+              <li>Their child profiles, records, files, messages and bookings are deleted.</li>
+              <li>Children shared with other caregivers are deleted too, if this parent owns them.</li>
+            </>}
+            <li>They can no longer log in. The deletion is recorded in the audit log.</li>
+          </ul>
+          <label className="block"><span className="label">Type the email to confirm</span>
+            <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" placeholder={email} /></label>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+            <button className="btn-danger" disabled={busy || typed.trim().toLowerCase() !== email.toLowerCase()}>{busy ? "Deleting…" : "Delete account"}</button>
+          </div>
+        </form>
+      </Modal>
+    </>
   );
 }
 

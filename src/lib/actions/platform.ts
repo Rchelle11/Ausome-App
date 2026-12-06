@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { purgeAccount } from "@/lib/platform/purge";
 import type { ActionResult } from "./records";
 import { PROSPECT_STATUSES, SUPPORT_CATEGORIES } from "@/lib/platform/text";
 
@@ -143,16 +144,35 @@ export async function deleteMyAccount(confirmEmail: string): Promise<ActionResul
     return { ok: true, data: { mode: "requested" } };
   }
 
-  // Remove stored files the user owns before the rows that point at them disappear.
-  const { data: kids } = await svc.from("child_profiles").select("id").eq("owner_id", c.user.id);
-  const kidIds = (kids ?? []).map((k) => k.id as string);
-  const { data: docs } = kidIds.length ? await svc.from("uploaded_documents").select("storage_path").in("child_id", kidIds) : { data: [] };
-  const paths = (docs ?? []).map((d) => d.storage_path).filter(Boolean) as string[];
-  for (let i = 0; i < paths.length; i += 100) await svc.storage.from("child-documents").remove(paths.slice(i, i + 100)).catch(() => undefined);
-
   await c.supabase.rpc("log_event", { p_action: "account.delete", p_child: null, p_details: {} });
-  const { error } = await svc.auth.admin.deleteUser(c.user.id);
+  const { ok } = await purgeAccount(svc, c.user.id);
+  const error = !ok;
   if (error) return { ok: false, error: "We couldn't delete the account right now. Please try again or contact support." };
   await c.supabase.auth.signOut().catch(() => undefined);
   return { ok: true, data: { mode: "deleted" } };
+}
+
+/**
+ * Admin: permanently deletes another user's account (parent or professional) and what it owns.
+ * The admin types the account email to confirm. Admin accounts are never deleted here:
+ * change their role first, so the platform can't lose its last admin by accident.
+ */
+export async function adminDeleteUser(userId: string, confirmEmail: string): Promise<ActionResult> {
+  const c = await admin(); if (!c) return FORBIDDEN;
+  if (!uuid.safeParse(userId).success) return { ok: false, error: "Invalid request" };
+  if (userId === c.user.id) return { ok: false, error: "You can't delete your own account here." };
+  const { data: target } = await c.supabase.from("users").select("id,email,app_role").eq("id", userId).maybeSingle();
+  if (!target) return { ok: false, error: "User not found." };
+  if (target.app_role === "admin") return { ok: false, error: "Admin accounts can't be deleted. Change the role first." };
+  if (!target.email || confirmEmail.trim().toLowerCase() !== String(target.email).toLowerCase()) {
+    return { ok: false, error: "Type the user's email exactly to confirm." };
+  }
+  const svc = createAdminClient();
+  if (!svc) return { ok: false, error: "Account deletion isn't set up on this server (missing service key)." };
+  await c.supabase.rpc("log_event", { p_action: "admin.user_delete", p_child: null, p_details: { user_id: userId, role: target.app_role } });
+  const { ok } = await purgeAccount(svc, userId);
+  if (!ok) return { ok: false, error: "We couldn't delete the account right now. Please try again." };
+  revalidatePath("/admin");
+  revalidatePath("/specialists");
+  return { ok: true };
 }

@@ -25,5 +25,9 @@ if [ $CODE -eq 0 ]; then
   echo "dev sample community seed loads: $("${PSQL[@]}" -tA -c "select count(*) from public.community_posts where is_seed")" sample posts
   "${PSQL[@]}" -f "$ROOT/supabase/seed_specialists_dev.sql"
   echo "dev sample specialists load: $("${PSQL[@]}" -tA -c "select count(*) from public.specialists where is_seed and public.specialist_listed(id)")" listed samples
+  # Account deletion (admin or self) removes listings and then auth users with the service role;
+  # check nothing (foreign keys, triggers) blocks it once there is real data.
+  "${PSQL[@]}" -c "delete from public.specialists; delete from auth.users;"
+  echo "account purge: $("${PSQL[@]}" -tA -c "select count(*) from public.users")" users left, $("${PSQL[@]}" -tA -c "select count(*) from public.specialists") listings left
 fi
 exit $CODE
