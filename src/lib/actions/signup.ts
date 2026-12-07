@@ -58,3 +58,23 @@ export async function registerParent(input: { display_name: string; email: strin
   if (signInError) return { ok: true as const, signedIn: false };
   return { ok: true as const, signedIn: true };
 }
+
+/**
+ * Sets the signed-in person's password on the server, using the session held in cookies. Used
+ * after an invitation or a reset link, where the browser's own copy of the session can be lost
+ * (for example when another account is signed in in the same browser).
+ */
+export async function setOwnPassword(password: string) {
+  const p = z.string().min(8).max(72).safeParse(password);
+  if (!p.success) return { ok: false as const, error: "Use 8 to 72 characters." };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false as const, error: "This link has expired or was already used. Ask the LittleSteps team for a new invitation, or use Forgot password." };
+  const { error } = await supabase.auth.updateUser({ password: p.data });
+  if (error) {
+    if (/different from the old|same/i.test(error.message)) return { ok: false as const, error: "Choose a password you haven't used before." };
+    console.error("set password failed:", error.status, error.message);
+    return { ok: false as const, error: "We couldn't save your password. Please try again." };
+  }
+  return { ok: true as const };
+}

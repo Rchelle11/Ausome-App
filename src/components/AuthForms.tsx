@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Eye, EyeOff } from "lucide-react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { Alert, Spinner } from "@/components/ui";
-import { registerParent } from "@/lib/actions/signup";
+import { registerParent, setOwnPassword } from "@/lib/actions/signup";
 
 const email = z.string().trim().email("Enter a valid email");
 const password = z.string().min(8, "At least 8 characters").max(72);
@@ -194,8 +194,8 @@ export function ResetPasswordForm({ welcome = false }: { welcome?: boolean }) {
   return (
     <form className="space-y-4" noValidate onSubmit={handleSubmit(async (v) => {
       setError(null);
-      const { error } = await createClient().auth.updateUser({ password: v.password });
-      if (error) return setError(error.message);
+      const r = await setOwnPassword(v.password);
+      if (!r.ok) return setError(r.error);
       window.location.assign("/");
     })}>
       {welcome ? <div><h1 className="h2">Welcome to LittleSteps!</h1><p className="mt-1 text-sm text-muted">You were invited by the LittleSteps team. Choose a password to finish setting up your account.</p></div>

@@ -219,7 +219,11 @@ export async function adminInviteUser(input: z.input<typeof inviteSchema>): Prom
       return { ok: false, error: `We couldn't create the invitation${gen.error?.message ? ` (${gen.error.message})` : ""}. Please try again.` };
     }
     user = gen.data.user;
-    link = gen.data.properties?.action_link ?? null;
+    // Our own link: the token is checked on the server and the session goes into cookies.
+    const hashed = gen.data.properties?.hashed_token;
+    link = hashed
+      ? `${siteUrl}/auth/confirm?token_hash=${encodeURIComponent(hashed)}&type=invite&next=${encodeURIComponent("/reset-password?welcome=1")}`
+      : gen.data.properties?.action_link ?? null;
   }
   const data = { user };
   if (role !== "parent" && role !== "professional") {
