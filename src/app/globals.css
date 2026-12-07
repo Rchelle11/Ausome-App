@@ -68,7 +68,7 @@ body { background: #faf8ff; color: var(--color-ink); }
 @utility btn-ghost { @apply btn text-ink hover:bg-lavender-soft; }
 @utility btn-danger { @apply btn bg-red-50 text-red-700 hover:bg-red-100; }
 @utility icon-btn { @apply btn h-11 w-11 min-h-0 px-0 text-ink hover:bg-lavender-soft; }
-@utility input { @apply w-full min-h-11 rounded-2xl border border-line bg-white px-3.5 py-2 text-sm text-ink transition-colors placeholder:text-muted hover:border-[#d6cdf5] focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/30; }
+@utility input { @apply w-full min-w-0 min-h-11 rounded-2xl border border-line bg-white px-3.5 py-2 text-base sm:text-sm text-ink transition-colors placeholder:text-muted hover:border-[#d6cdf5] focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/30; }
 @utility label { @apply mb-1.5 block text-sm font-medium text-ink; }
 @utility chip { @apply inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-left text-xs text-ink transition-colors duration-200 hover:border-lavender hover:bg-lavender-soft active:scale-[0.98] disabled:opacity-50 aria-pressed:border-lavender aria-pressed:bg-lavender-soft aria-pressed:font-semibold aria-pressed:text-lavender-dark aria-[current=page]:border-lavender aria-[current=page]:bg-lavender-strong aria-[current=page]:text-white; }
 @utility pill { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
@@ -109,3 +109,12 @@ body { background: #faf8ff; color: var(--color-ink); }
   .no-print { display: none !important; }
 }
 
+
+/* Phones: fields at 16px or larger, so iOS does not zoom the page when one is tapped
+   (the zoom pushed forms off the side of the screen). Unlayered, so it wins over text-sm. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em); }
+}
+/* App-like on phones: no sideways scrolling, no automatic text resizing. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { overflow-x: clip; }

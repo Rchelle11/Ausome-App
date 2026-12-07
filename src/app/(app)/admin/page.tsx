@@ -112,12 +112,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               className={`rounded-full px-3 py-1 text-sm ${roleFilter === k ? "bg-lavender-strong text-white" : "bg-white text-ink ring-1 ring-line hover:bg-lavender-soft"}`}>{label}</Link>
           ))}
         </nav>
-        <p className="text-xs text-muted">Plan changes are manual — no payments are collected in this version.</p>
-        <div className="card overflow-x-auto p-0">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead><tr className="border-b border-line text-left text-xs text-muted"><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Plan</th><th className="p-3">Disabled</th><th className="p-3">AI used</th><th className="p-3">Joined</th><th className="p-3" /><th className="p-3" /></tr></thead>
-            <tbody>{(data ?? []).map((u) => <UserRow key={u.id} user={u} self={u.id === appUser.id} myRole={myRole} />)}</tbody>
-          </table>
+        <p className="text-xs text-muted">Changing a plan here is a manual override; it does not charge or refund anyone.</p>
+        <div className="card p-0">
+          <div className="hidden border-b border-line px-4 py-2 text-xs text-muted sm:grid sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto_auto] sm:gap-4" aria-hidden>
+            <span>User</span><span>Role</span><span>Plan</span><span>Access</span><span className="w-32" />
+          </div>
+          <ul className="divide-y divide-line">{(data ?? []).map((u) => <UserRow key={u.id} user={u} self={u.id === appUser.id} myRole={myRole} />)}</ul>
+          {(data ?? []).length === 0 && <p className="p-6 text-center text-sm text-muted">No users match.</p>}
         </div>
       </div>
     );

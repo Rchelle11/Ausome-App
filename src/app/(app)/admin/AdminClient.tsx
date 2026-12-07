@@ -26,22 +26,32 @@ export function UserRow({ user, self, myRole }: { user: { id: string; email: str
   const [disabled, setDisabled] = useState(user.disabled);
   const [busy, setBusy] = useState(false);
   const dirty = role !== user.app_role || tier !== user.subscription_tier || disabled !== user.disabled;
+  const save = async () => {
+    setBusy(true);
+    const r = await setUser({ id: user.id, role: role as "parent", tier: tier as "free", disabled });
+    setBusy(false);
+    if (r.ok) { toast("User updated"); router.refresh(); } else toast(r.error, "error");
+  };
+  const canDelete = !self && user.app_role !== "admin" && (user.app_role !== "manager" || myRole === "admin");
+  // A card on phones, a row on wider screens.
   return (
-    <tr className="border-b border-line/60">
-      <td className="p-3">{user.email}{self && <Badge tone="sky" className="ml-1">You</Badge>}</td>
-      <td className="p-3"><select className="input min-h-9" value={role} onChange={(e) => setRole(e.target.value)} disabled={locked} aria-label="Role">{[...new Set([...roleOptions, user.app_role])].map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? humanize(r)}</option>)}</select></td>
-      <td className="p-3"><select className="input min-h-9" value={tier} onChange={(e) => setTier(e.target.value)} disabled={locked && !self} aria-label="Plan">{["free", "plus"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></td>
-      <td className="p-3"><input type="checkbox" className="h-5 w-5 accent-lavender" checked={disabled} disabled={locked} onChange={(e) => setDisabled(e.target.checked)} aria-label="Disabled" /></td>
-      <td className="p-3">{user.ai_messages_used}</td>
-      <td className="p-3 whitespace-nowrap">{formatDate(user.created_at)}</td>
-      <td className="p-3"><button className="btn-soft min-h-9" disabled={!dirty || busy} onClick={async () => {
-        setBusy(true);
-        const r = await setUser({ id: user.id, role: role as "parent", tier: tier as "free", disabled });
-        setBusy(false);
-        if (r.ok) { toast("User updated"); router.refresh(); } else toast(r.error, "error");
-      }}>Save</button></td>
-      <td className="p-3">{!self && user.app_role !== "admin" && (user.app_role !== "manager" || myRole === "admin") && <DeleteUserButton id={user.id} email={user.email} role={user.app_role} />}</td>
-    </tr>
+    <li className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto_auto] sm:items-center sm:gap-4">
+      <div className="min-w-0">
+        <p className="flex min-w-0 items-center gap-1 font-semibold"><span className="truncate" title={user.email}>{user.email}</span>{self && <Badge tone="sky" className="shrink-0">You</Badge>}</p>
+        <p className="text-xs text-muted">Joined {formatDate(user.created_at)} · AI used {user.ai_messages_used}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:contents">
+        <label className="block min-w-0"><span className="mb-1 block text-xs text-muted sm:sr-only">Role</span>
+          <select className="input min-h-10" value={role} onChange={(e) => setRole(e.target.value)} disabled={locked}>{[...new Set([...roleOptions, user.app_role])].map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? humanize(r)}</option>)}</select></label>
+        <label className="block min-w-0"><span className="mb-1 block text-xs text-muted sm:sr-only">Plan</span>
+          <select className="input min-h-10" value={tier} onChange={(e) => setTier(e.target.value)} disabled={locked && !self}>{["free", "plus"].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}</select></label>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-lavender" checked={disabled} disabled={locked} onChange={(e) => setDisabled(e.target.checked)} />Disabled</label>
+      <div className="flex items-center gap-2">
+        <button className="btn-soft min-h-10 flex-1 sm:flex-none" disabled={!dirty || busy} onClick={save}>Save</button>
+        {canDelete && <DeleteUserButton id={user.id} email={user.email} role={user.app_role} />}
+      </div>
+    </li>
   );
 }
 

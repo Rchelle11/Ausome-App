@@ -53,20 +53,31 @@ export function EmptyState({ icon, title, hint, action, mascot = "bunny" }: { ic
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Keep the latest onClose without re-running the effect: callers pass a new function on
+  // every render, and re-running would move focus away from the field being typed in
+  // (on phones that closes the keyboard after every letter).
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    ref.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus();
+    // Focus the dialog once when it opens. On touch screens we don't open the keyboard
+    // until the person taps a field.
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const first = ref.current?.querySelector<HTMLElement>("[data-autofocus],input:not([type=hidden]):not([type=checkbox]),select,textarea");
+    if (first && !touch) first.focus(); else ref.current?.focus();
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cn("max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl sm:p-6", wide ? "sm:max-w-3xl" : "sm:max-w-xl")}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
+        className={cn("max-h-[92dvh] w-full max-w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl outline-none sm:rounded-3xl sm:p-6", wide ? "sm:max-w-3xl" : "sm:max-w-xl")}>
+        <div className="mx-auto -mt-2 mb-3 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden />
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="h2">{title}</h2>
+          <h2 className="h2 min-w-0">{title}</h2>
           <button type="button" onClick={onClose} className="btn-ghost h-10 min-h-0 w-10 px-0" aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
         {children}
