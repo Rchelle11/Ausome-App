@@ -191,7 +191,7 @@ const inviteSchema = z.object({
  * the sign-up rules in the database; reviewer and admin are granted through admin_set_user,
  * which checks again that the caller is an admin.
  */
-export async function adminInviteUser(input: z.input<typeof inviteSchema>): Promise<ActionResult> {
+export async function adminInviteUser(input: z.input<typeof inviteSchema>): Promise<ActionResult<{ link: string | null }>> {
   const c = await admin(); if (!c) return FORBIDDEN;
   const p = inviteSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid values" };
@@ -199,15 +199,28 @@ export async function adminInviteUser(input: z.input<typeof inviteSchema>): Prom
   if (!svc) return { ok: false, error: "Adding users isn't set up on this server (missing service key)." };
   const { email, name, role } = p.data;
   if ((role === "admin" || role === "manager") && c.role !== "admin") return { ok: false, error: "Only an admin can add admin or manager accounts." };
-  const { data, error } = await svc.auth.admin.inviteUserByEmail(email, {
-    data: { display_name: name, account_type: role === "professional" ? "professional" : "parent" },
-    redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent("/reset-password?welcome=1")}`,
-  });
-  if (error || !data.user) {
-    if (/already|registered|exists/i.test(error?.message ?? "")) return { ok: false, error: "This email already has an account. Change its role in the list instead." };
-    if (/rate limit/i.test(error?.message ?? "")) return { ok: false, error: "Too many emails were sent recently. Please try again in an hour." };
-    return { ok: false, error: "We couldn't send the invitation. Please try again." };
+  const meta = { display_name: name, account_type: role === "professional" ? "professional" : "parent" };
+  const redirectTo = `${siteUrl}/auth/callback?next=${encodeURIComponent("/reset-password?welcome=1")}`;
+  const sent = await svc.auth.admin.inviteUserByEmail(email, { data: meta, redirectTo });
+  const already = (m?: string) => /already|registered|exists/i.test(m ?? "");
+  let user = sent.data?.user ?? null;
+  let link: string | null = null;
+  if (sent.error || !user) {
+    if (already(sent.error?.message)) return { ok: false, error: "This email already has an account. Change its role in the list instead." };
+    // The email could not be sent (for example the email service limits who it delivers to, or
+    // its hourly limit was reached). Make the same one-time invite link without sending an email,
+    // so the admin can pass it on directly.
+    console.error("invite email failed:", sent.error?.status, sent.error?.message);
+    const gen = await svc.auth.admin.generateLink({ type: "invite", email, options: { data: meta, redirectTo } });
+    if (gen.error || !gen.data?.user) {
+      if (already(gen.error?.message)) return { ok: false, error: "This email already has an account. Change its role in the list instead." };
+      console.error("invite link failed:", gen.error?.status, gen.error?.message);
+      return { ok: false, error: `We couldn't create the invitation${gen.error?.message ? ` (${gen.error.message})` : ""}. Please try again.` };
+    }
+    user = gen.data.user;
+    link = gen.data.properties?.action_link ?? null;
   }
+  const data = { user };
   if (role !== "parent" && role !== "professional") {
     const { error: roleErr } = await c.supabase.rpc("admin_set_user", { p_user: data.user.id, p_role: role, p_tier: "free", p_disabled: false });
     if (roleErr) {
@@ -216,7 +229,7 @@ export async function adminInviteUser(input: z.input<typeof inviteSchema>): Prom
       return { ok: false, error: "We couldn't set that role, so the invitation was cancelled." };
     }
   }
-  await c.supabase.rpc("log_event", { p_action: "admin.user_invite", p_child: null, p_details: { user_id: data.user.id, role } });
+  await c.supabase.rpc("log_event", { p_action: "admin.user_invite", p_child: null, p_details: { user_id: data.user.id, role, emailed: !link } });
   revalidatePath("/admin");
-  return { ok: true };
+  return { ok: true, data: { link } };
 }

@@ -299,16 +299,30 @@ export function AddUserButton({ myRole }: { myRole: string }) {
   const [confirmAdmin, setConfirmAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   return (
     <>
-      <button type="button" className="btn-primary" onClick={() => { setV({ name: "", email: "", role: "parent" }); setConfirmAdmin(false); setError(null); setOpen(true); }}><Plus className="h-4 w-4" />Add user</button>
+      <button type="button" className="btn-primary" onClick={() => { setV({ name: "", email: "", role: "parent" }); setConfirmAdmin(false); setError(null); setLink(null); setOpen(true); }}><Plus className="h-4 w-4" />Add user</button>
       <Modal open={open} onClose={() => !busy && setOpen(false)} title="Add a user">
         <form className="space-y-4" onSubmit={async (e) => {
           e.preventDefault(); setBusy(true); setError(null);
           const r = await adminInviteUser(v);
           setBusy(false);
-          if (r.ok) { setOpen(false); toast(`Invitation sent to ${v.email}`); router.refresh(); } else setError(r.error);
+          if (!r.ok) return setError(r.error);
+          router.refresh();
+          if (r.data?.link) setLink(r.data.link);
+          else { setOpen(false); toast(`Invitation sent to ${v.email}`); }
         }}>
+          {link ? (
+            <div className="space-y-3">
+              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">The account for <strong className="break-all">{v.email}</strong> is ready, but the invitation email could not be sent. Copy this one-time link and send it to them yourself (for example by Messenger or Viber). It lets them set their password, so send it only to that person.</p>
+              <input readOnly className="input text-xs" value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invitation link" />
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Done</button>
+                <button type="button" className="btn-primary" onClick={async () => { try { await navigator.clipboard.writeText(link); toast("Link copied"); } catch { toast("Select the link and copy it", "error"); } }}>Copy link</button>
+              </div>
+            </div>
+          ) : <>
           <label className="block"><span className="label">Full name</span><input className="input" required minLength={2} maxLength={80} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
           <label className="block"><span className="label">Email</span><input className="input" type="email" required value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} autoComplete="off" /></label>
           <label className="block"><span className="label">Role</span>
@@ -330,6 +344,7 @@ export function AddUserButton({ myRole }: { myRole: string }) {
             <button type="button" className="btn-ghost" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
             <button className="btn-primary" disabled={busy || ((v.role === "admin" || v.role === "manager") && !confirmAdmin)}>{busy ? "Sending…" : "Send invitation"}</button>
           </div>
+          </>}
         </form>
       </Modal>
     </>
