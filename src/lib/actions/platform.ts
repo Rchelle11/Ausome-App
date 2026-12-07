@@ -211,7 +211,7 @@ export async function adminInviteUser(input: z.input<typeof inviteSchema>): Prom
     // its hourly limit was reached). Make the same one-time invite link without sending an email,
     // so the admin can pass it on directly.
     console.error("invite email failed:", sent.error?.status, sent.error?.message);
-    if (sent.error?.status === 401 || sent.error?.status === 403) return { ok: false, error: "The server key for adding users is not valid (SUPABASE_SERVICE_ROLE_KEY in Vercel). Update it, then try again." };
+    if (sent.error?.status === 401 || sent.error?.status === 403) return { ok: false, error: "The server key for adding users is not valid. Set LITTLESTEPS_SERVICE_KEY in Vercel to this project's service key, redeploy, then try again." };
     const gen = await svc.auth.admin.generateLink({ type: "invite", email, options: { data: meta, redirectTo } });
     if (gen.error || !gen.data?.user) {
       if (already(gen.error?.message)) return { ok: false, error: "This email already has an account. Change its role in the list instead." };

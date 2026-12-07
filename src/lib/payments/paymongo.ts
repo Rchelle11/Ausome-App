@@ -21,7 +21,7 @@ export const paymongo: PaymentProvider = {
   name: "paymongo",
 
   isConfigured() {
-    return Boolean(process.env.PAYMONGO_SECRET_KEY && process.env.PAYMONGO_WEBHOOK_SECRET && process.env.SUPABASE_SERVICE_ROLE_KEY);
+    return Boolean(process.env.PAYMONGO_SECRET_KEY && process.env.PAYMONGO_WEBHOOK_SECRET && (process.env.LITTLESTEPS_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY));
   },
 
   async createCheckout({ referenceId, amountCentavos, cycle, email, successUrl, cancelUrl }) {
