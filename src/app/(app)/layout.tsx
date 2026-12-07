@@ -29,13 +29,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       : { count: 0 };
     const nav: PortalNavItem[] = [
       { href: "/professional/dashboard", label: t("Overview", "Buod"), icon: "LayoutDashboard" },
-      { href: "/professional/appointments", label: t("Appointments", "Appointments"), icon: "CalendarDays", count: pending ?? 0 },
+      { href: "/professional/appointments", label: t("Appointments", "Appointments"), short: t("Bookings", "Booking"), icon: "CalendarDays", count: pending ?? 0 },
       { href: "/professional/schedule", label: t("Schedule", "Schedule"), icon: "Clock" },
       { href: "/professional/profile", label: t("Profile", "Profile"), icon: "UserRound", match: ["/pro/register"] },
       { href: "/professional/credentials", label: t("Credentials", "Credentials"), icon: "BadgeCheck" },
       { href: "/professional/practice", label: t("Clinics & services", "Clinic at serbisyo"), icon: "Building2" },
       { href: "/professional/shared", label: t("Shared records", "Shared records"), icon: "FolderOpen", match: ["/pro/shares"] },
-      { href: "/messages", label: t("Messages", "Mga mensahe"), icon: "MessageCircle", count: msgCount },
+      { href: "/messages", label: t("Messages", "Mga mensahe"), short: t("Messages", "Mensahe"), icon: "MessageCircle", count: msgCount },
       { href: "/notifications", label: t("Notifications", "Notipikasyon"), icon: "Bell", count: unreadNotifs ?? 0 },
       { href: "/settings", label: t("Account settings", "Account settings"), icon: "Settings" },
     ];
@@ -60,9 +60,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     const nav: PortalNavItem[] = [
       { href: "/admin/dashboard", label: "Dashboard", icon: "BarChart3", match: ["/admin?tab=overview"] },
       ...(admin ? [
-        { href: "/admin?tab=users", label: "Parents & users", icon: "UserCog" },
-        { href: "/admin?tab=specialists", label: "Professionals", icon: "BadgeCheck" },
-        { href: "/admin?tab=billing", label: "Subscriptions", icon: "Star" },
+        { href: "/admin?tab=users", label: "Parents & users", short: "Users", icon: "UserCog" },
+        { href: "/admin?tab=specialists", label: "Professionals", short: "Pros", icon: "BadgeCheck" },
+        { href: "/admin?tab=billing", label: "Subscriptions", short: "Plans", icon: "Star" },
       ] : []),
       { href: "/admin?tab=community", label: "Community", icon: "Users" },
       ...(admin ? [

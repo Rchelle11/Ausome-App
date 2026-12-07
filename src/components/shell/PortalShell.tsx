@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { Icon } from "./Icon";
 
-export type PortalNavItem = { href: string; label: string; icon: string; count?: number; match?: string[] };
+export type PortalNavItem = { href: string; label: string; icon: string; count?: number; match?: string[]; /** Shorter label for the phone bottom bar. */ short?: string };
 
 /**
  * The professional and admin portals: a calmer, organised layout with the same LittleSteps look.
@@ -71,16 +71,16 @@ export function PortalShell({ children, portal, homeHref, nav, mobileNav, displa
 
       <main id="main" className="mx-auto max-w-6xl px-4 pb-36 pt-3 sm:px-6 lg:px-8 lg:pb-16 lg:pt-8">{children}</main>
 
-      <nav className="fixed inset-x-3 bottom-3 z-30 grid gap-1 rounded-[1.75rem] border border-white bg-white/90 p-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_12px_32px_-12px_rgb(94_75_181/0.4)] backdrop-blur-xl lg:hidden"
+      <nav className="fixed inset-x-2 bottom-3 z-30 grid gap-0 min-[360px]:inset-x-3 min-[360px]:gap-1 rounded-[1.75rem] border border-white bg-white/90 p-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_12px_32px_-12px_rgb(94_75_181/0.4)] backdrop-blur-xl lg:hidden"
         style={{ gridTemplateColumns: `repeat(${mobileNav.length}, minmax(0, 1fr))` }} aria-label="Primary">
         {mobileNav.map((n) => {
           const on = isOn(n);
           return (
             <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
-              className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 text-center text-[11px] font-bold leading-tight transition active:scale-95",
+              className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0 text-center text-[10px] font-bold leading-tight tracking-tight min-[360px]:text-[11px] min-[360px]:tracking-normal transition active:scale-95",
                 on ? "bg-lavender-soft text-lavender-dark" : "text-muted")}>
               <Icon name={n.icon} className={cn("h-[22px] w-[22px] transition-transform", on && "scale-110")} />
-              {n.label}
+              <span className="block w-full truncate">{n.short ?? n.label}</span>
               {n.count ? <span className="absolute right-2 top-1"><Badge n={n.count} /></span> : null}
             </Link>
           );

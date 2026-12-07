@@ -118,3 +118,9 @@ body { background: #faf8ff; color: var(--color-ink); }
 /* App-like on phones: no sideways scrolling, no automatic text resizing. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { overflow-x: clip; }
+/* Long names, emails and links wrap instead of pushing past the screen edge, and grid
+   cells may shrink to the screen width. In a layer, so utilities such as min-w-* win. */
+@layer base {
+  body { overflow-wrap: break-word; }
+  .grid > * { min-width: 0; }
+}

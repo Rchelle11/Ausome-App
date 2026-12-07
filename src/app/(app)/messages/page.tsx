@@ -47,7 +47,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       <p className="rounded-2xl bg-sky/50 p-3 text-sm">{SAFETY_NOTICE[lang]} {t("In an emergency, call 911 or go to the nearest hospital.", "Kung emergency, tumawag sa 911 o pumunta sa pinakamalapit na ospital.")}</p>
 
       <div className="flex flex-wrap items-center gap-2">
-        <form className="relative min-w-0 flex-1" role="search">
+        <form className="relative min-w-0 flex-[1_1_14rem]" role="search">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           {archivedView && <input type="hidden" name="view" value="archived" />}
           <input name="q" defaultValue={q} className="input pl-9" placeholder={t("Search names and messages", "Maghanap ng pangalan at mensahe")} aria-label={t("Search messages", "Maghanap sa mensahe")} />

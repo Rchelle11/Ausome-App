@@ -7,13 +7,30 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
+import { Eye, EyeOff } from "lucide-react";
+import type { UseFormRegisterReturn } from "react-hook-form";
 import { Alert, Spinner } from "@/components/ui";
+import { registerParent } from "@/lib/actions/signup";
 
 const email = z.string().trim().email("Enter a valid email");
 const password = z.string().min(8, "At least 8 characters").max(72);
 
 function FieldError({ msg }: { msg?: string }) {
   return msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null;
+}
+
+/** A password field with a show/hide button, so people can check what they typed. */
+function PasswordInput({ id, autoComplete, reg }: { id: string; autoComplete: string; reg: UseFormRegisterReturn }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input id={id} type={show ? "text" : "password"} autoComplete={autoComplete} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="input pr-12" {...reg} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}
+        className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-2xl text-muted hover:text-ink">
+        {show ? <EyeOff className="h-5 w-5" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}
+      </button>
+    </div>
+  );
 }
 
 function safeNext(n: string | null) {
@@ -35,7 +52,7 @@ export function LoginForm() {
       <h1 className="h2">Welcome back</h1>
       {params.get("error") && <Alert tone="danger">{params.get("error")}</Alert>}
       <div><label className="label" htmlFor="email">Email</label><input id="email" type="email" autoComplete="email" className="input" {...register("email")} /><FieldError msg={errors.email?.message} /></div>
-      <div><label className="label" htmlFor="password">Password</label><input id="password" type="password" autoComplete="current-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>
+      <div><label className="label" htmlFor="password">Password</label><PasswordInput id="password" autoComplete="current-password" reg={register("password")} /><FieldError msg={errors.password?.message} /></div>
       {error && <Alert tone="danger">{error}</Alert>}
       <button className="btn-primary w-full" disabled={isSubmitting}>{isSubmitting && <Spinner />}Log in</button>
       <div className="flex justify-between text-sm">
@@ -50,7 +67,6 @@ const phoneRe = /^\+?[0-9][0-9 ()-]{6,19}$/;
 const signupBase = {
   display_name: z.string().trim().min(2, "Enter your full name").max(80),
   email, password, confirm: z.string(),
-  language: z.enum(["en", "fil"]),
   terms: z.literal(true, { message: "Please agree to the Terms and Privacy Policy" }),
 };
 const parentSchema = z.object({
@@ -65,7 +81,7 @@ const professionalSchema = z.object({
   consent: z.literal(true, { message: "Please agree to the professional terms" }),
 }).refine((v) => v.password === v.confirm, { message: "Passwords don't match", path: ["confirm"] });
 
-type SignupValues = { display_name: string; email: string; password: string; confirm: string; language: "en" | "fil"; terms: true; phone: string; consent: true; category?: string };
+type SignupValues = { display_name: string; email: string; password: string; confirm: string; terms: true; phone: string; consent: true; category?: string };
 
 /**
  * Account sign-up. The account type is fixed by the page (parent or professional) and sent as
@@ -77,7 +93,7 @@ export function AccountSignupForm({ type, categories = [] }: { type: "parent" | 
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { register, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<SignupValues>({
     resolver: zodResolver(pro ? professionalSchema : parentSchema) as never,
-    defaultValues: { language: "en", display_name: "", email: "", password: "", confirm: "", phone: "", category: "", terms: false as unknown as true, consent: false as unknown as true },
+    defaultValues: { display_name: "", email: "", password: "", confirm: "", phone: "", category: "", terms: false as unknown as true, consent: false as unknown as true },
   });
   if (sentTo) {
     return (
@@ -98,7 +114,13 @@ export function AccountSignupForm({ type, categories = [] }: { type: "parent" | 
       // Profession is chosen here when the list loaded; otherwise in the first registration step.
       if (pro && categories.length > 0 && !v.category) return setFieldError("category", { message: "Choose your profession" });
       const next = pro ? "/pro/register" : "/";
-      const meta: Record<string, string> = { account_type: type, display_name: v.display_name, language: v.language };
+      // Parents get in straight away: no email confirmation step.
+      if (!pro) {
+        const r = await registerParent({ display_name: v.display_name, email: v.email, password: v.password, phone: v.phone });
+        if (!r.ok) return setError(r.error);
+        return window.location.assign(r.signedIn ? next : "/login");
+      }
+      const meta: Record<string, string> = { account_type: type, display_name: v.display_name };
       if (v.phone) meta.phone = v.phone;
       if (pro && v.category) meta.category = v.category;
       const { data, error } = await createClient().auth.signUp({
@@ -116,14 +138,10 @@ export function AccountSignupForm({ type, categories = [] }: { type: "parent" | 
       <div><label className="label" htmlFor="display_name">{pro ? "Full name (as on your licence)" : "Full name"}</label><input id="display_name" className="input" autoComplete="name" {...register("display_name")} /><FieldError msg={errors.display_name?.message} /></div>
       <div><label className="label" htmlFor="email">{pro ? "Professional email" : "Email"}</label><input id="email" type="email" autoComplete="email" className="input" {...register("email")} /><FieldError msg={errors.email?.message} /></div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div><label className="label" htmlFor="password">Password</label><input id="password" type="password" autoComplete="new-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>
-        <div><label className="label" htmlFor="confirm">Confirm password</label><input id="confirm" type="password" autoComplete="new-password" className="input" {...register("confirm")} /><FieldError msg={errors.confirm?.message} /></div>
+        <div><label className="label" htmlFor="password">Password</label><PasswordInput id="password" autoComplete="new-password" reg={register("password")} /><FieldError msg={errors.password?.message} /></div>
+        <div><label className="label" htmlFor="confirm">Confirm password</label><PasswordInput id="confirm" autoComplete="new-password" reg={register("confirm")} /><FieldError msg={errors.confirm?.message} /></div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div><label className="label" htmlFor="phone">Contact number{pro ? "" : <span className="font-normal text-muted"> (optional)</span>}</label><input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="09XX XXX XXXX" className="input" {...register("phone")} /><FieldError msg={errors.phone?.message} /></div>
-        <div><label className="label" htmlFor="language">Language / Wika</label>
-          <select id="language" className="input" {...register("language")}><option value="en">English</option><option value="fil">Filipino</option></select></div>
-      </div>
+      <div><label className="label" htmlFor="phone">Contact number{pro ? "" : <span className="font-normal text-muted"> (optional)</span>}</label><input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="09XX XXX XXXX" className="input" {...register("phone")} /><FieldError msg={errors.phone?.message} /></div>
       {pro && categories.length > 0 && (
         <div><label className="label" htmlFor="category">Profession</label>
           <select id="category" className="input" {...register("category")}>
@@ -182,8 +200,8 @@ export function ResetPasswordForm({ welcome = false }: { welcome?: boolean }) {
     })}>
       {welcome ? <div><h1 className="h2">Welcome to LittleSteps!</h1><p className="mt-1 text-sm text-muted">You were invited by the LittleSteps team. Choose a password to finish setting up your account.</p></div>
         : <h1 className="h2">Choose a new password</h1>}
-      <div><label className="label" htmlFor="password">New password</label><input id="password" type="password" autoComplete="new-password" className="input" {...register("password")} /><FieldError msg={errors.password?.message} /></div>
-      <div><label className="label" htmlFor="confirm">Confirm password</label><input id="confirm" type="password" autoComplete="new-password" className="input" {...register("confirm")} /><FieldError msg={errors.confirm?.message} /></div>
+      <div><label className="label" htmlFor="password">New password</label><PasswordInput id="password" autoComplete="new-password" reg={register("password")} /><FieldError msg={errors.password?.message} /></div>
+      <div><label className="label" htmlFor="confirm">Confirm password</label><PasswordInput id="confirm" autoComplete="new-password" reg={register("confirm")} /><FieldError msg={errors.confirm?.message} /></div>
       {error && <Alert tone="danger">{error}</Alert>}
       <button className="btn-primary w-full" disabled={isSubmitting}>{isSubmitting && <Spinner />}Update password</button>
     </form>

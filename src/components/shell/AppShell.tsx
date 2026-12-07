@@ -192,15 +192,15 @@ export function AppShell({ children, lang, items, activeId, isAdmin, isPro = fal
       )}
 
       {/* Mobile bottom nav: the five main places */}
-      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 gap-1 rounded-[1.75rem] border border-white bg-white/90 p-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_12px_32px_-12px_rgb(94_75_181/0.4)] backdrop-blur-xl lg:hidden" aria-label="Primary">
+      <nav className="fixed inset-x-2 bottom-3 z-30 grid grid-cols-5 gap-0 min-[360px]:inset-x-3 min-[360px]:gap-1 rounded-[1.75rem] border border-white bg-white/90 p-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_12px_32px_-12px_rgb(94_75_181/0.4)] backdrop-blur-xl lg:hidden" aria-label="Primary">
         {PRIMARY_NAV.map((n) => {
           const on = isHubActive(n);
           return (
             <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
-              className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 text-center text-[11px] font-bold leading-tight transition-[background-color,color,transform] duration-200 active:scale-95",
+              className={cn("flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0 text-center text-[10px] font-bold leading-tight tracking-tight min-[360px]:text-[11px] min-[360px]:tracking-normal transition-[background-color,color,transform] duration-200 active:scale-95",
                 on ? "bg-lavender-soft text-lavender-dark" : "text-muted")}>
               <Icon name={n.icon} className={cn("h-[22px] w-[22px] transition-transform duration-200", on && "-translate-y-px scale-110")} />
-              {d[n.key]}
+              <span className="block w-full truncate">{d[n.key]}</span>
             </Link>
           );
         })}
