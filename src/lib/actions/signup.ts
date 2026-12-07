@@ -48,6 +48,8 @@ export async function registerParent(input: { display_name: string; email: strin
     if (/already (been )?registered|already exists/i.test(error.message)) {
       return { ok: false as const, error: "An account with this email already exists. Please log in instead." };
     }
+    console.error("parent sign-up failed:", error.status, error.message);
+    if (error.status === 401 || error.status === 403) return { ok: false as const, error: "Sign-up is temporarily unavailable because of a server setting. Please try again later." };
     return { ok: false as const, error: "We could not create your account. Please try again." };
   }
 
